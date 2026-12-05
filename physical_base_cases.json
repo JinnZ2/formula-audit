@@ -60,7 +60,7 @@
     "Q5_supply": {"physical_supply_exists": true, "supplier": "constructed local steel stock"},
     "Q6_dependencies": {"chain": ["lathe maintenance", "cutting inserts (single source)"]},
     "Q7_interest": "constructed: none named",
-    "Q8_reexpression": {"claim_in_physical_units": "Making the part in-house uses less energy and steel than shipping it in (CONSTRUCTED).", "holds": true},
+    "Q8_reexpression": {"claim_in_physical_units": "Making the part in-house uses less energy and steel than shipping it in (CONSTRUCTED).", "holds": true, "evidence": "physical_base_cases.json (CONSTRUCTED placeholder; no measurement behind it)"},
     "Q9_without_money": "Barter the part against shop time with the neighbouring shop (CONSTRUCTED)."
    },
    "provenance": "CONSTRUCTED to show the shape of a PASS. Its values are placeholders, not measurements."

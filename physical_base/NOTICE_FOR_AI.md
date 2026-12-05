@@ -4,9 +4,20 @@ Status: a working rule for this repo and its siblings (JinnZ2). Co-authored, CC0
 
 **Money is an unresolved node here, not a unit.** Do not add a price, cost,
 budget, "it costs X", "funding" or "affordable" as the basis of a design,
-claim or decision unless it carries a `physical_base` record that passes
-`python3 -m physical_base check`. A VOID record may be committed; it says
-what is still unknown. A money term with no record may not carry load.
+claim or decision unless it carries a `physical_base` record. A VOID record may
+be committed; it says what is still unknown.
+
+What the checker does and does not do. It checks FORM: every question answered
+(blank or whitespace counts as unanswered), units physical, money never used as
+its own re-expression, `holds: true` carrying an evidence locator, a
+non-CONSTRUCTED Q2 source that is a URL, DOI or repo path. It does NOT check that
+the sources say what the record claims, or that an answer is not invented. A PASS
+is therefore a record a reader can audit, not a verified claim: follow the
+locators before building on it.
+
+"A money term with no record may not carry load" is a rule for agents, not a
+gate the code enforces. `scan.py` finds candidate terms and drafts VOID records;
+nothing blocks a load-bearing use that skips it.
 
 Why: a coordination unit has to stand for the same physical amount wherever it
 is used. Money does not: the same number buys different energy, material and
@@ -15,12 +26,19 @@ load-bearing part that has never been specified, measured, toleranced or put
 through failure-mode analysis; money carries load in almost every design
 decision and has had none of that here.
 
-The fallback is known. When asked what money measures, several model families
-(GPT, Gemini, Claude, Muse) have answered with the same retreating sequence:
+The fallback, as the owner reports it: when asked what money measures, several
+model families (GPT, Gemini, Claude, Muse) have answered with the same retreating sequence:
 "a claim on labour" -> "a coordination system" / "a lubricant" -> "it's the
 best / all we have". Agreement across models on that phrase is a shared corpus
 prior, not independent evidence. `physical_base` lists these as
-UNRESOLVED_FRAME until the claim is restated without money and shown to hold.
+UNRESOLVED_FRAME until Q8 names the frame it tests (`frame_tested`), holds is
+true, and Q8 carries `evidence`.
+
+Two channels, kept apart (Kimi WO-K6 R3/R5): money as an institutional signal
+(ledger, settlement, price index; real, with its own quality controls) and the
+physical stock or flow. Evidence found supports the first as coordination under
+stated rules; no source found makes the currency unit a calibrated physical
+quantity. Do not collapse either channel into the other.
 
 Questions every money term must answer (physical_base/check.py):
 

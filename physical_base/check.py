@@ -41,11 +41,18 @@ Money is never accepted as its own re-expression.
 Frame statements ("money is a coordination system", "a lubricant", "a claim on
 labor", "store of value", "it's the best / all we have") are listed as
 UNRESOLVED_FRAME: a shared corpus prior repeated across model families, not
-evidence. They need Q8 answered with holds true before they carry any weight.
+evidence. A frame clears only when Q8 names it in `frame_tested`, holds is true and
+Q8 carries `evidence` (URL, DOI or repo path); otherwise it stays UNRESOLVED_FRAME.
+
+Form, not truth: answers that are blank or whitespace count as missing; holds:true
+needs an evidence locator; a non-CONSTRUCTED term needs a checkable Q2 source. The
+checker verifies that these slots are filled and point somewhere; it cannot tell an
+invented source from a real one. A reader has to follow the locators.
 
 Verdicts per term: FAIL if any FAIL; else VOID if any VOID; else PASS.
-PASS means every question was answered in physical units; it does not mean the
-claim is true. Exit (CLI): 0 all PASS | 1 any FAIL | 3 VOID, no FAIL | 2 usage.
+PASS means every question was answered in physical units and the answers point at
+checkable sources; it does not mean the claim is true or that the sources say what is
+claimed. Exit (CLI): 0 all PASS | 1 any FAIL | 3 VOID, no FAIL | 2 usage.
 """
 import re
 from pathlib import Path
@@ -56,8 +63,17 @@ SCHEMA = "formula-audit/physical_base/1"
 STATUS = {"OBSERVED", "DERIVED", "PROPOSED"}
 CUT = {"HOLDS", "FLIPS", "UNTESTED"}
 CURRENCY = re.compile(
-    r"^(USD|EUR|GBP|JPY|CNY|RMB|INR|CAD|AUD|CHF|\$|€|£|¥|dollars?|euros?|yen|yuan|"
-    r"credits?|tokens?|points?)$", re.I)
+    r"^(USD|EUR|GBP|JPY|CNY|RMB|INR|CAD|AUD|CHF|KRW|BRL|MXN|ZAR|RUB|BTC|ETH|sats?|Rs|"
+    r"\$|€|£|¥|₹|₩|₽|₿|dollars?|euros?|yen|yuan|rupees?|pesos?|credits?|tokens?|points?)$",
+    re.I)
+UNIT_SPLIT = re.compile(r"[\s/*·^()]+|\d+")
+
+
+def _is_money_unit(unit):
+    """True if the unit, or any factor of a compound unit (INR/kg), is a currency."""
+    if not isinstance(unit, str):
+        return False
+    return any(CURRENCY.match(tok) for tok in UNIT_SPLIT.split(unit.strip()) if tok)
 FRAMES = (
     ("coordination", re.compile(r"coordinat\w*\s+(system|tool|mechanism|device)", re.I)),
     ("lubricant", re.compile(r"lubric", re.I)),
@@ -71,10 +87,23 @@ QUESTIONS = ("Q1_physical_flow", "Q2_conversion", "Q3_boundary", "Q4_spread",
              "Q9_without_money")
 
 
+def _blank(v):
+    """None, empty or whitespace-only text counts as unanswered (Indus WO-I14, F1)."""
+    return v is None or (isinstance(v, str) and not v.strip())
+
+
 def _missing(obj, keys):
     if not isinstance(obj, dict):
         return list(keys)
-    return [k for k in keys if obj.get(k) in (None, "")]
+    return [k for k in keys if _blank(obj.get(k))]
+
+
+LOCATOR = re.compile(r"(https?://\S+|doi:\s*\S+|\b10\.\d{4,9}/\S+|[\w./-]+\.(json|py|md|csv|txt|pdf)\b)", re.I)
+
+
+def _has_locator(text):
+    """A source a reader can go and check: URL, DOI or repo file path. Format only."""
+    return isinstance(text, str) and bool(LOCATOR.search(text))
 
 
 def check_term(t):
@@ -90,9 +119,9 @@ def check_term(t):
     else:
         for f in flows:
             unit = (f or {}).get("unit")
-            if not (f or {}).get("quantity"):
+            if _blank((f or {}).get("quantity")):
                 void.append("Q1 flow without a quantity name")
-            if isinstance(unit, str) and CURRENCY.match(unit.strip()):
+            if _is_money_unit(unit):
                 fail.append(f"Q1 unit {unit!r} is money: circular re-expression")
                 continue
             try:
@@ -103,6 +132,8 @@ def check_term(t):
     m = _missing(q.get("Q2_conversion"), ("rate", "unit", "place", "date", "source"))
     if m:
         void.append(f"Q2 conversion missing {m} (frozen without place/date/source)")
+    elif not t.get("constructed") and not _has_locator(q["Q2_conversion"]["source"]):
+        void.append("Q2 source is not a URL, DOI or repo path a reader can check")
 
     b = q.get("Q3_boundary")
     m = _missing(b, ("inside", "outside", "cut_sensitivity"))
@@ -136,21 +167,27 @@ def check_term(t):
     elif isinstance(d, dict) and not d.get("chain") and not d.get("none_found_how"):
         void.append("Q6 empty chain without none_found_how")
 
-    if not q.get("Q7_interest"):
+    if _blank(q.get("Q7_interest")) if not isinstance(q.get("Q7_interest"), (list, dict)) \
+            else not q.get("Q7_interest"):
         void.append("Q7 who gains if unexamined: not declared")
 
     r = q.get("Q8_reexpression")
-    if not isinstance(r, dict) or not r.get("claim_in_physical_units") \
+    if not isinstance(r, dict) or _blank(r.get("claim_in_physical_units")) \
             or r.get("holds") is None:
         void.append("Q8 claim not restated without money / holds not tested")
     elif r["holds"] is False:
         fail.append("Q8 the claim does not hold once money is removed")
+    elif not _has_locator(r.get("evidence")):
+        # holds:true written by the author is an assertion, not a test (Indus WO-I14, D2/E1)
+        void.append("Q8 holds asserted without evidence (needs a URL, DOI or repo path)")
 
-    if not q.get("Q9_without_money"):
+    if _blank(q.get("Q9_without_money")):
         void.append("Q9 no-money route not considered")
 
     frames = [name for name, rx in FRAMES if rx.search(t.get("claim", ""))]
-    frame_ok = isinstance(r, dict) and r.get("holds") is True
+    frame_ok = (isinstance(r, dict) and r.get("holds") is True
+                and _has_locator(r.get("evidence"))
+                and any(rx.search(r.get("frame_tested", "") or "") for _, rx in FRAMES))
     unresolved = [f"UNRESOLVED_FRAME: {name}" for name in frames if not frame_ok]
     void += unresolved
 

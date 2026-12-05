@@ -88,13 +88,15 @@ class Rules(unittest.TestCase):
         t["questions"]["Q8_reexpression"]["holds"] = False
         self.assertEqual(check_term(t)["verdict"], "FAIL")
 
-    def test_frame_clears_only_with_q8_holding(self):
+    def test_frame_clears_only_when_q8_tests_that_frame_with_evidence(self):
         t = full()
         t["claim"] = "Money is a coordination system for this shop."
-        self.assertEqual(check_term(t)["verdict"], "PASS")
-        t["questions"]["Q8_reexpression"]["holds"] = None
         r = check_term(t)
         self.assertIn("UNRESOLVED_FRAME: coordination", r["void"])
+        t["questions"]["Q8_reexpression"]["frame_tested"] = "money as a coordination system"
+        self.assertEqual(check_term(t)["verdict"], "PASS")
+        t["questions"]["Q8_reexpression"]["holds"] = None
+        self.assertIn("UNRESOLVED_FRAME: coordination", check_term(t)["void"])
 
     def test_each_question_missing_is_void(self):
         for q in K["K3-constructed"]["questions"]:
@@ -135,6 +137,65 @@ class Cli(unittest.TestCase):
             t["questions"]["Q8_reexpression"]["holds"] = False
             f.write_text(json.dumps({"schema": CASES["schema"], "terms": [t]}))
             self.assertEqual(self.run_cli("check", str(f)), 1)
+
+
+class BypassesFromWOI14(unittest.TestCase):
+    """Indus WO-I14 (2026-12-05) got three money terms past the nine questions at 13cb849."""
+
+    def test_f1_whitespace_answers_are_missing(self):
+        t = full()
+        t["constructed"] = False
+        q = t["questions"]
+        q["Q2_conversion"] = {k: " " for k in ("rate", "unit", "place", "date", "source")}
+        q["Q7_interest"] = " "
+        q["Q9_without_money"] = " "
+        q["Q8_reexpression"] = {"claim_in_physical_units": " ", "holds": True, "evidence": " "}
+        r = check_term(t)
+        self.assertEqual(r["verdict"], "VOID")
+        for tag in ("Q2", "Q7", "Q8", "Q9"):
+            self.assertTrue(any(x.startswith(tag) for x in r["void"]), tag)
+
+    def test_d2_frame_with_unrelated_q8_stays_unresolved(self):
+        t = full()
+        t["claim"] = "Money is a store of value and the best we have."
+        t["questions"]["Q8_reexpression"] = {
+            "claim_in_physical_units": "the item needs N joules and M kg", "holds": True,
+            "evidence": "physical_base_cases.json"}
+        r = check_term(t)
+        self.assertIn("UNRESOLVED_FRAME: store of value", r["void"])
+        self.assertIn("UNRESOLVED_FRAME: best/all we have", r["void"])
+
+    def test_e1_asserted_pass_without_locators_is_void(self):
+        t = full()
+        t["constructed"] = False
+        t["claim"] = "Worth 12 million a year."
+        t["questions"]["Q2_conversion"]["source"] = "industry knowledge"
+        t["questions"]["Q8_reexpression"]["evidence"] = "everyone knows"
+        r = check_term(t)
+        self.assertEqual(r["verdict"], "VOID")
+        self.assertTrue(any("Q2 source is not" in x for x in r["void"]))
+        self.assertTrue(any("holds asserted without evidence" in x for x in r["void"]))
+
+    def test_holds_true_without_evidence_is_void(self):
+        t = full()
+        t["questions"]["Q8_reexpression"].pop("evidence")
+        self.assertEqual(check_term(t)["verdict"], "VOID")
+
+    def test_compound_and_symbol_currencies_fail(self):
+        for unit in ("INR/kg", "₹", "Rs", "₩", "BTC", "sats", "USD/MWh", "J/USD"):
+            t = full()
+            t["questions"]["Q1_physical_flow"]["flows"][0]["unit"] = unit
+            r = check_term(t)
+            self.assertEqual(r["verdict"], "FAIL", unit)
+            self.assertTrue(any("circular" in x for x in r["fail"]), unit)
+
+    def test_locator_forms(self):
+        from physical_base.check import _has_locator
+        for ok in ("https://example.org/x", "doi:10.1000/182", "10.1016/j.x.2016.01.001",
+                   "runs/copper_seed0.json"):
+            self.assertTrue(_has_locator(ok), ok)
+        for bad in (" ", "industry knowledge", None, "everyone knows"):
+            self.assertFalse(_has_locator(bad), bad)
 
 
 if __name__ == "__main__":
