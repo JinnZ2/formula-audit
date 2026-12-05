@@ -286,5 +286,39 @@ class ClassesFromWOGR8(unittest.TestCase):
             self.assertFalse(_blank(ok), ok)
 
 
+class ShapesFromGrokWOGR8(unittest.TestCase):
+    """Grok WO-GR8 (2026-12-05) at 46d9b20: Q6 chain None / string passed. Closed as a
+    class: every structured slot is type-checked."""
+
+    def q6(self, d):
+        t = full()
+        t["questions"]["Q6_dependencies"] = d
+        return check_term(t)
+
+    def test_q6_chain_must_be_a_list_of_text(self):
+        for d in ({"chain": None, "none_found_how": "walked the floor"},
+                  {"chain": "lathe maintenance", "none_found_how": "n/a"},
+                  {"chain": [" "]}, {"chain": [3]}, {"chain": [None]}):
+            self.assertEqual(self.q6(d)["verdict"], "VOID", d)
+        self.assertEqual(self.q6({"chain": [], "none_found_how": "walked the shop"})["verdict"], "PASS")
+
+    def test_other_slot_types(self):
+        cases = [
+            ("Q8_reexpression", "holds", "true"),
+            ("Q8_reexpression", "holds", 1),
+            ("Q5_supply", "physical_supply_exists", "yes"),
+        ]
+        for slot, key, val in cases:
+            t = full()
+            t["questions"][slot][key] = val
+            self.assertEqual(check_term(t)["verdict"], "VOID", (slot, key, val))
+        t = full()
+        t["questions"]["Q1_physical_flow"]["flows"] = {"quantity": "energy", "unit": "J"}
+        self.assertEqual(check_term(t)["verdict"], "VOID")
+        t = full()
+        t["questions"] = [1, 2, 3]
+        self.assertEqual(check_term(t)["verdict"], "VOID")
+
+
 if __name__ == "__main__":
     unittest.main()

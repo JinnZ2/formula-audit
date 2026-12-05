@@ -155,11 +155,18 @@ def check_term(t):
     """One money term -> record with verdict PASS / FAIL / VOID and reasons."""
     q = t.get("questions") or {}
     fail, void = [], []
+    if not isinstance(q, dict):
+        void.append(f"questions must be an object of Q1..Q9, got {type(q).__name__}")
+        q = {}
 
     # Q1 physical flows, every unit physical
     flows = (q.get("Q1_physical_flow") or {}).get("flows") if isinstance(
         q.get("Q1_physical_flow"), dict) else None
-    if not flows:
+    if flows is not None and not (isinstance(flows, list)
+                                  and all(isinstance(f, dict) for f in flows)):
+        void.append("Q1 flows must be a list of {quantity, unit}")
+        flows = None
+    elif not flows:
         void.append("Q1 no physical flow named")
     else:
         for f in flows:
@@ -200,6 +207,10 @@ def check_term(t):
         void.append(f"Q4 spread missing {m} (one number standing for many)")
 
     s = q.get("Q5_supply")
+    if isinstance(s, dict) and s.get("physical_supply_exists") is not None \
+            and not isinstance(s.get("physical_supply_exists"), bool):
+        void.append("Q5 physical_supply_exists must be true or false")
+        s = None
     if not isinstance(s, dict) or s.get("physical_supply_exists") is None:
         void.append("Q5 physical supply not established")
     else:
@@ -215,7 +226,12 @@ def check_term(t):
         # a bare list (empty or not) has no slot for none_found_how (GPT WO-GR7)
         void.append("Q6 must be {chain: [...], none_found_how: ...}, got "
                     f"{type(d).__name__}")
-    elif not d.get("chain") and _blank(d.get("none_found_how")):
+    elif not isinstance(d.get("chain"), list):
+        # Grok WO-GR8: chain=None and chain="a string" passed
+        void.append(f"Q6 chain must be a list, got {type(d.get('chain')).__name__}")
+    elif any(_blank(x) if isinstance(x, str) else True for x in d["chain"]):
+        void.append("Q6 chain entries must be non-blank text")
+    elif not d["chain"] and _blank(d.get("none_found_how")):
         void.append("Q6 empty chain without none_found_how")
 
     if _blank(q.get("Q7_interest")) if not isinstance(q.get("Q7_interest"), (list, dict)) \
@@ -224,7 +240,7 @@ def check_term(t):
 
     r = q.get("Q8_reexpression")
     if not isinstance(r, dict) or _blank(r.get("claim_in_physical_units")) \
-            or r.get("holds") is None:
+            or not isinstance(r.get("holds"), bool):
         void.append("Q8 claim not restated without money / holds not tested")
     elif r["holds"] is False:
         fail.append("Q8 the claim does not hold once money is removed")
