@@ -1,0 +1,69 @@
+{
+ "schema": "formula-audit/physical_base/1",
+ "note": "Worked cases for branch 6. Co-authored, CC0. K1 and K2 carry no numbers: nothing here was measured. K3 is CONSTRUCTED to show what a PASS needs; its numbers are invented and describe nothing.",
+ "terms": [
+  {
+   "id": "K1-copper",
+   "claim": "Copper supply is handled by price: as it gets scarcer it just costs more.",
+   "money_term": "price per tonne of copper",
+   "status": "PROPOSED",
+   "relies_on_purchase": true,
+   "questions": {
+    "Q1_physical_flow": {"flows": [
+     {"quantity": "ore mass moved and crushed per kg of copper (rises as ore grade falls)", "unit": "kg"},
+     {"quantity": "energy per kg of copper (mining, haulage, comminution, refining)", "unit": "J"},
+     {"quantity": "water per kg of copper", "unit": "m^3"}
+    ]},
+    "Q2_conversion": null,
+    "Q3_boundary": null,
+    "Q4_spread": null,
+    "Q5_supply": null,
+    "Q6_dependencies": null,
+    "Q7_interest": null,
+    "Q8_reexpression": {
+     "claim_in_physical_units": "Each kg of copper needs about (1 / ore grade) kg of ore moved and processed, so energy and water per kg rise as grade falls; whether supply keeps up depends on that energy and ore being available, not on the price.",
+     "holds": null
+    },
+    "Q9_without_money": null
+   },
+   "provenance": "Owner's statement (voice, 2026-12-05): mine grades are deteriorating and it takes much more energy to get a consistent grade. The 1/grade ore relation is mass balance (DERIVED); no grade, energy or water figure is given here."
+  },
+  {
+   "id": "K2-frame",
+   "claim": "Money is a coordination system; it's the best we have.",
+   "money_term": "money (as a unit of coordination)",
+   "status": "PROPOSED",
+   "relies_on_purchase": false,
+   "questions": {
+    "Q1_physical_flow": null, "Q2_conversion": null, "Q3_boundary": null,
+    "Q4_spread": null, "Q5_supply": null, "Q6_dependencies": null,
+    "Q7_interest": null, "Q8_reexpression": null, "Q9_without_money": null
+   },
+   "provenance": "The fallback answer the owner reports getting from several model families (GPT, Gemini, Claude, Muse) when asked to show what money measures. Recorded as a frame to test, not a finding."
+  },
+  {
+   "id": "K3-constructed",
+   "constructed": true,
+   "claim": "A part costs 40 units; it is worth making in-house.",
+   "money_term": "40 (constructed currency units)",
+   "status": "PROPOSED",
+   "relies_on_purchase": false,
+   "questions": {
+    "Q1_physical_flow": {"flows": [
+     {"quantity": "energy to make one part", "unit": "J"},
+     {"quantity": "steel per part", "unit": "kg"},
+     {"quantity": "labour time per part", "unit": "s"}
+    ]},
+    "Q2_conversion": {"rate": "CONSTRUCTED", "unit": "J per currency unit", "place": "CONSTRUCTED", "date": "CONSTRUCTED", "source": "CONSTRUCTED example, no source"},
+    "Q3_boundary": {"inside": "shop energy, steel, labour", "outside": "steel mill energy", "cut_sensitivity": "HOLDS"},
+    "Q4_spread": {"across": "two constructed shops", "range": "CONSTRUCTED"},
+    "Q5_supply": {"physical_supply_exists": true, "supplier": "constructed local steel stock"},
+    "Q6_dependencies": {"chain": ["lathe maintenance", "cutting inserts (single source)"]},
+    "Q7_interest": "constructed: none named",
+    "Q8_reexpression": {"claim_in_physical_units": "Making the part in-house uses less energy and steel than shipping it in (CONSTRUCTED).", "holds": true},
+    "Q9_without_money": "Barter the part against shop time with the neighbouring shop (CONSTRUCTED)."
+   },
+   "provenance": "CONSTRUCTED to show the shape of a PASS. Its values are placeholders, not measurements."
+  }
+ ]
+}
