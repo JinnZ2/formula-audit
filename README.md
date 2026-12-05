@@ -54,6 +54,20 @@ branch 4   word slots      wordslots/   BUILT: place table, claim records, slot 
                                         numeric slot bounds handed to branch 2b
 branch 5   inference       infer/       BUILT: rival hypotheses, typed evidence with caps,
            ladder                       exact posteriors, direction signal for branch 3
+branch 6   physical base   physical_base/  BUILT (PROPOSED): money terms re-expressed in
+                                        physical units through nine questions, PASS / FAIL /
+                                        VOID; money never re-expresses money; frame
+                                        statements listed UNRESOLVED_FRAME
+```
+
+Branch 6 is a working rule for AI agents as well as a checker: read
+[physical_base/NOTICE_FOR_AI.md](physical_base/NOTICE_FOR_AI.md) before adding
+a price, cost or budget as the basis of anything here. A PASS means every
+question was answered in physical units, not that the claim is true.
+
+```sh
+python3 -m physical_base check physical_base_cases.json   # exit 0 PASS | 1 FAIL | 3 VOID | 2 usage
+python3 -m physical_base scan PATH [-o draft.json]        # draft terms, every question null
 ```
 
 A void branch stays void. It is not filled in to make the list look complete.
