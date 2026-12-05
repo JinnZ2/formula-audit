@@ -44,9 +44,9 @@ UNRESOLVED_FRAME: a shared corpus prior repeated across model families, not
 evidence. A frame clears only when Q8 names it in `frame_tested`, holds is true and
 Q8 carries `evidence` (URL, DOI or repo path); otherwise it stays UNRESOLVED_FRAME.
 
-Form, not truth: answers that are blank or whitespace count as missing; holds:true
-needs an evidence locator; a non-CONSTRUCTED term needs a checkable Q2 source. A
-repo-path locator must exist in the repo; URLs and DOIs are format-checked only. The
+Form, not truth: an answer with no letter or digit counts as missing; holds:true
+needs held evidence; a non-CONSTRUCTED term needs a held Q2 source. Held = an
+existing repo path, or a URL/DOI plus a copy in the repo bound by sha256. The
 checker verifies that these slots are filled and point somewhere; it cannot tell an
 invented source from a real one. A reader has to follow the locators.
 
@@ -55,7 +55,9 @@ PASS means every question was answered in physical units and the answers point a
 checkable sources; it does not mean the claim is true or that the sources say what is
 claimed. Exit (CLI): 0 all PASS | 1 any FAIL | 3 VOID, no FAIL | 2 usage.
 """
+import hashlib
 import re
+import unicodedata
 from pathlib import Path
 
 from unitaudit import UnknownUnit, unit_dim
@@ -98,8 +100,16 @@ QUESTIONS = ("Q1_physical_flow", "Q2_conversion", "Q3_boundary", "Q4_spread",
 
 
 def _blank(v):
-    """None, empty or whitespace-only text counts as unanswered (Indus WO-I14, F1)."""
-    return v is None or (isinstance(v, str) and not v.strip())
+    """Unanswered = None, or text with no letter or digit in it.
+
+    The class, not the instances: whitespace (Indus WO-I14), zero-width and other
+    format characters (Indus WO-GR8, U+200B), punctuation-only answers. An answer
+    must carry at least one letter or digit to count as an answer."""
+    if v is None:
+        return True
+    if not isinstance(v, str):
+        return False
+    return not any(unicodedata.category(c)[0] in "LN" for c in v)
 
 
 def _missing(obj, keys):
@@ -115,14 +125,29 @@ URL_OR_DOI = re.compile(r"(https?://\S+|doi:\s*\S+|\b10\.\d{4,9}/\S+)", re.I)
 PATH_LOC = re.compile(r"[\w./-]+\.(json|py|md|csv|txt|pdf)\b", re.I)
 
 
-def _has_locator(text, root=None):
-    """A source a reader can go and check. URLs and DOIs are format-checked only.
-    A repo path must exist under the repo root (GPT WO-GR7: invented file names passed)."""
+def _held_ok(held, base):
+    """A held copy: {"path": repo path, "sha256": hex}; the file must exist and hash the same."""
+    if not isinstance(held, dict) or _blank(held.get("path")) or _blank(held.get("sha256")):
+        return False
+    f = base / held["path"]
+    if not f.is_file():
+        return False
+    return hashlib.sha256(f.read_bytes()).hexdigest() == held["sha256"].strip().lower()
+
+
+def _has_locator(text, held=None, root=None):
+    """A source a reader can check, offline, in this repo.
+
+    The class, not the instances: a locator counts only if what it points to is
+    HELD here. A repo path must exist (GPT WO-GR7: invented file names). A URL or DOI
+    cannot be resolved offline, so it counts only with a held copy {path, sha256}
+    that exists and matches (Indus WO-GR8: an .invalid URL passed). The checker still
+    cannot tell whether the held copy says what the record claims."""
     if not isinstance(text, str):
         return False
-    if URL_OR_DOI.search(text):
-        return True
     base = Path(root) if root else ROOT
+    if URL_OR_DOI.search(text):
+        return _held_ok(held, base)
     return any((base / m.group(0)).is_file() for m in PATH_LOC.finditer(text))
 
 
@@ -152,8 +177,10 @@ def check_term(t):
     m = _missing(q.get("Q2_conversion"), ("rate", "unit", "place", "date", "source"))
     if m:
         void.append(f"Q2 conversion missing {m} (frozen without place/date/source)")
-    elif not t.get("constructed") and not _has_locator(q["Q2_conversion"]["source"]):
-        void.append("Q2 source is not a URL, DOI or repo path a reader can check")
+    elif not t.get("constructed") and not _has_locator(
+            q["Q2_conversion"]["source"], q["Q2_conversion"].get("held")):
+        void.append("Q2 source not held in the repo (an existing path, or a URL/DOI with "
+                    "held {path, sha256})")
 
     b = q.get("Q3_boundary")
     m = _missing(b, ("inside", "outside", "cut_sensitivity"))
@@ -201,16 +228,17 @@ def check_term(t):
         void.append("Q8 claim not restated without money / holds not tested")
     elif r["holds"] is False:
         fail.append("Q8 the claim does not hold once money is removed")
-    elif not _has_locator(r.get("evidence")):
+    elif not _has_locator(r.get("evidence"), r.get("evidence_held")):
         # holds:true written by the author is an assertion, not a test (Indus WO-I14, D2/E1)
-        void.append("Q8 holds asserted without evidence (needs a URL, DOI or repo path)")
+        void.append("Q8 holds asserted without held evidence (an existing repo path, or a "
+                    "URL/DOI with evidence_held {path, sha256})")
 
     if _blank(q.get("Q9_without_money")):
         void.append("Q9 no-money route not considered")
 
     frames = [name for name, rx in FRAMES if rx.search(t.get("claim", ""))]
     frame_ok = (isinstance(r, dict) and r.get("holds") is True
-                and _has_locator(r.get("evidence"))
+                and _has_locator(r.get("evidence"), r.get("evidence_held"))
                 and any(rx.search(r.get("frame_tested", "") or "") for _, rx in FRAMES))
     unresolved = [f"UNRESOLVED_FRAME: {name}" for name in frames if not frame_ok]
     void += unresolved

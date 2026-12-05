@@ -8,9 +8,12 @@ claim or decision unless it carries a `physical_base` record. A VOID record may
 be committed; it says what is still unknown.
 
 What the checker does and does not do. It checks FORM: every question answered
-(blank or whitespace counts as unanswered), units physical, money never used as
-its own re-expression, `holds: true` carrying an evidence locator, a
-non-CONSTRUCTED Q2 source that is a URL, DOI or an existing repo path. It does NOT check that
+(an answer with no letter or digit counts as unanswered), units physical, money
+never used as its own re-expression, `holds: true` carrying HELD evidence, and a
+non-CONSTRUCTED Q2 source that is HELD. Held means the thing pointed at is in this
+repo: an existing repo path, or a URL/DOI plus a copy in the repo bound by sha256
+(`held` / `evidence_held`: {path, sha256}). A bare URL cannot be checked offline
+and does not count. It does NOT check that
 the sources say what the record claims, or that an answer is not invented. A PASS
 is therefore a record a reader can audit, not a verified claim: follow the
 locators before building on it.

@@ -1,6 +1,7 @@
 """Branch 6, physical_base: each question fails closed; money never re-expresses money.
 Co-authored. Stdlib only."""
 import copy
+import hashlib
 import json
 import subprocess
 import sys
@@ -173,8 +174,8 @@ class BypassesFromWOI14(unittest.TestCase):
         t["questions"]["Q8_reexpression"]["evidence"] = "everyone knows"
         r = check_term(t)
         self.assertEqual(r["verdict"], "VOID")
-        self.assertTrue(any("Q2 source is not" in x for x in r["void"]))
-        self.assertTrue(any("holds asserted without evidence" in x for x in r["void"]))
+        self.assertTrue(any("Q2 source not held" in x for x in r["void"]))
+        self.assertTrue(any("holds asserted without held evidence" in x for x in r["void"]))
 
     def test_holds_true_without_evidence_is_void(self):
         t = full()
@@ -191,11 +192,11 @@ class BypassesFromWOI14(unittest.TestCase):
 
     def test_locator_forms(self):
         from physical_base.check import _has_locator
-        for ok in ("https://example.org/x", "doi:10.1000/182", "10.1016/j.x.2016.01.001",
-                   "physical_base_cases.json", "see physical_base/check.py"):
+        for ok in ("physical_base_cases.json", "see physical_base/check.py"):
             self.assertTrue(_has_locator(ok), ok)
         for bad in (" ", "industry knowledge", None, "everyone knows",
-                    "gr7_nonexistent_source.json", "runs/copper_seed0.json"):
+                    "gr7_nonexistent_source.json", "runs/copper_seed0.json",
+                    "https://example.org/x", "doi:10.1000/182", "10.1016/j.x.2016.01.001"):
             self.assertFalse(_has_locator(bad), bad)
 
 
@@ -218,7 +219,7 @@ class BreaksFromWOGR7(unittest.TestCase):
         t["questions"]["Q8_reexpression"]["evidence"] = "gr7_nonexistent_evidence_28aeafc.json"
         r = check_term(t)
         self.assertEqual(r["verdict"], "VOID")
-        self.assertTrue(any("Q2 source is not" in x for x in r["void"]))
+        self.assertTrue(any("Q2 source not held" in x for x in r["void"]))
 
 
 class SelfGradingFrames(unittest.TestCase):
@@ -232,6 +233,57 @@ class SelfGradingFrames(unittest.TestCase):
             t = full()
             t["claim"] = text
             self.assertIn(f"UNRESOLVED_FRAME: {name}", check_term(t)["void"], text)
+
+
+class ClassesFromWOGR8(unittest.TestCase):
+    """Indus WO-GR8 (2026-12-05) at 46d9b20: the fixes had closed instances, not classes."""
+
+    HELD = {"path": "physical_base_cases.json",
+            "sha256": hashlib.sha256((ROOT / "physical_base_cases.json").read_bytes()).hexdigest()}
+
+    def url_term(self, held=None, ev_held=None):
+        t = full()
+        t["constructed"] = False
+        t["questions"]["Q2_conversion"]["source"] = "https://example.invalid/rates-2026-12-06"
+        t["questions"]["Q8_reexpression"]["evidence"] = "https://example.invalid/bracket-evidence"
+        if held is not None:
+            t["questions"]["Q2_conversion"]["held"] = held
+        if ev_held is not None:
+            t["questions"]["Q8_reexpression"]["evidence_held"] = ev_held
+        return t
+
+    def test_n1_url_without_held_copy_is_void(self):
+        r = check_term(self.url_term())
+        self.assertEqual(r["verdict"], "VOID")
+        self.assertTrue(any("Q2 source not held" in x for x in r["void"]))
+        self.assertTrue(any("Q8 holds asserted without held evidence" in x for x in r["void"]))
+
+    def test_url_with_held_copy_counts(self):
+        self.assertEqual(check_term(self.url_term(self.HELD, self.HELD))["verdict"], "PASS")
+
+    def test_held_copy_must_exist_and_match(self):
+        wrong = dict(self.HELD, sha256="0" * 64)
+        missing = dict(self.HELD, path="nope/not_here.json")
+        for h in (wrong, missing, {"path": " ", "sha256": " "}):
+            self.assertEqual(check_term(self.url_term(h, h))["verdict"], "VOID", h)
+
+    def test_n2_zero_width_and_punctuation_are_blank(self):
+        for junk in ("\u200b", "\u200b\u200c\ufeff", "\u00a0", "...", "-", "\u3000"):
+            t = full()
+            q = t["questions"]
+            q["Q4_spread"] = {"across": junk, "range": junk}
+            q["Q7_interest"] = junk
+            q["Q8_reexpression"]["claim_in_physical_units"] = junk
+            q["Q9_without_money"] = junk
+            r = check_term(t)
+            self.assertEqual(r["verdict"], "VOID", repr(junk))
+            for tag in ("Q4", "Q7", "Q8", "Q9"):
+                self.assertTrue(any(x.startswith(tag) for x in r["void"]), (tag, repr(junk)))
+
+    def test_real_answers_in_any_script_count(self):
+        from physical_base.check import _blank
+        for ok in ("none", "0", "水", "лом", "40 kg"):
+            self.assertFalse(_blank(ok), ok)
 
 
 if __name__ == "__main__":
