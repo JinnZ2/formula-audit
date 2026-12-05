@@ -63,7 +63,8 @@ branch 6   physical base   physical_base/  BUILT (PROPOSED): money terms re-expr
 Branch 6 is a working rule for AI agents as well as a checker: read
 [physical_base/NOTICE_FOR_AI.md](physical_base/NOTICE_FOR_AI.md) before adding
 a price, cost or budget as the basis of anything here. A PASS means every
-question was answered in physical units, not that the claim is true.
+question was answered in physical units and points at a checkable source; it
+checks form, not whether the sources say what is claimed.
 
 ```sh
 python3 -m physical_base check physical_base_cases.json   # exit 0 PASS | 1 FAIL | 3 VOID | 2 usage
