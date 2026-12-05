@@ -10,7 +10,7 @@ be committed; it says what is still unknown.
 What the checker does and does not do. It checks FORM: every question answered
 (blank or whitespace counts as unanswered), units physical, money never used as
 its own re-expression, `holds: true` carrying an evidence locator, a
-non-CONSTRUCTED Q2 source that is a URL, DOI or repo path. It does NOT check that
+non-CONSTRUCTED Q2 source that is a URL, DOI or an existing repo path. It does NOT check that
 the sources say what the record claims, or that an answer is not invented. A PASS
 is therefore a record a reader can audit, not a verified claim: follow the
 locators before building on it.
@@ -39,6 +39,12 @@ Two channels, kept apart (Kimi WO-K6 R3/R5): money as an institutional signal
 physical stock or flow. Evidence found supports the first as coordination under
 stated rules; no source found makes the currency unit a calibrated physical
 quantity. Do not collapse either channel into the other.
+
+Self-grading terms are frames too: "where it works", "commensurable", "divergence
+is expected", "allocative efficiency", "price signal", "market discipline". Each
+measures success in the unit under test. They stay UNRESOLVED_FRAME until scored in
+physical units against a non-monetary control (owner's audit of a Kimi WO-K6 answer,
+2026-12-05).
 
 Questions every money term must answer (physical_base/check.py):
 

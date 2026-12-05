@@ -45,7 +45,8 @@ evidence. A frame clears only when Q8 names it in `frame_tested`, holds is true 
 Q8 carries `evidence` (URL, DOI or repo path); otherwise it stays UNRESOLVED_FRAME.
 
 Form, not truth: answers that are blank or whitespace count as missing; holds:true
-needs an evidence locator; a non-CONSTRUCTED term needs a checkable Q2 source. The
+needs an evidence locator; a non-CONSTRUCTED term needs a checkable Q2 source. A
+repo-path locator must exist in the repo; URLs and DOIs are format-checked only. The
 checker verifies that these slots are filled and point somewhere; it cannot tell an
 invented source from a real one. A reader has to follow the locators.
 
@@ -80,6 +81,15 @@ FRAMES = (
     ("claim on labor", re.compile(r"claim\s+on\s+(labou?r|work|resources?)", re.I)),
     ("store of value", re.compile(r"store\s+of\s+value", re.I)),
     ("best/all we have", re.compile(r"\b(best|all|only thing)\s+(that\s+)?we\s+have\b", re.I)),
+    # self-grading terms: success measured in the unit under test (owner + Kimi WO-K6 audit,
+    # 2026-12-05). Each stays UNRESOLVED until scored in physical units against a
+    # non-monetary control.
+    ("where it works", re.compile(r"\bwhere\s+it\s+works\b", re.I)),
+    ("commensurable", re.compile(r"\bcommensura", re.I)),
+    ("divergence is expected", re.compile(r"divergence\s+is\s+expected", re.I)),
+    ("allocative efficiency", re.compile(r"allocative\s+(efficiency|gains?)", re.I)),
+    ("price signal", re.compile(r"price\s+signals?", re.I)),
+    ("market discipline", re.compile(r"market\s+discipline", re.I)),
 )
 
 QUESTIONS = ("Q1_physical_flow", "Q2_conversion", "Q3_boundary", "Q4_spread",
@@ -98,12 +108,22 @@ def _missing(obj, keys):
     return [k for k in keys if _blank(obj.get(k))]
 
 
-LOCATOR = re.compile(r"(https?://\S+|doi:\s*\S+|\b10\.\d{4,9}/\S+|[\w./-]+\.(json|py|md|csv|txt|pdf)\b)", re.I)
 
 
-def _has_locator(text):
-    """A source a reader can go and check: URL, DOI or repo file path. Format only."""
-    return isinstance(text, str) and bool(LOCATOR.search(text))
+ROOT = Path(__file__).resolve().parents[1]
+URL_OR_DOI = re.compile(r"(https?://\S+|doi:\s*\S+|\b10\.\d{4,9}/\S+)", re.I)
+PATH_LOC = re.compile(r"[\w./-]+\.(json|py|md|csv|txt|pdf)\b", re.I)
+
+
+def _has_locator(text, root=None):
+    """A source a reader can go and check. URLs and DOIs are format-checked only.
+    A repo path must exist under the repo root (GPT WO-GR7: invented file names passed)."""
+    if not isinstance(text, str):
+        return False
+    if URL_OR_DOI.search(text):
+        return True
+    base = Path(root) if root else ROOT
+    return any((base / m.group(0)).is_file() for m in PATH_LOC.finditer(text))
 
 
 def check_term(t):
@@ -164,7 +184,11 @@ def check_term(t):
     d = q.get("Q6_dependencies")
     if d is None:
         void.append("Q6 dependency chain not counted")
-    elif isinstance(d, dict) and not d.get("chain") and not d.get("none_found_how"):
+    elif not isinstance(d, dict):
+        # a bare list (empty or not) has no slot for none_found_how (GPT WO-GR7)
+        void.append("Q6 must be {chain: [...], none_found_how: ...}, got "
+                    f"{type(d).__name__}")
+    elif not d.get("chain") and _blank(d.get("none_found_how")):
         void.append("Q6 empty chain without none_found_how")
 
     if _blank(q.get("Q7_interest")) if not isinstance(q.get("Q7_interest"), (list, dict)) \

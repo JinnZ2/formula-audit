@@ -192,10 +192,46 @@ class BypassesFromWOI14(unittest.TestCase):
     def test_locator_forms(self):
         from physical_base.check import _has_locator
         for ok in ("https://example.org/x", "doi:10.1000/182", "10.1016/j.x.2016.01.001",
-                   "runs/copper_seed0.json"):
+                   "physical_base_cases.json", "see physical_base/check.py"):
             self.assertTrue(_has_locator(ok), ok)
-        for bad in (" ", "industry knowledge", None, "everyone knows"):
+        for bad in (" ", "industry knowledge", None, "everyone knows",
+                    "gr7_nonexistent_source.json", "runs/copper_seed0.json"):
             self.assertFalse(_has_locator(bad), bad)
+
+
+class BreaksFromWOGR7(unittest.TestCase):
+    """GPT-6.2 WO-GR7 (2026-12-05) at 28aeafc."""
+
+    def test_bare_list_q6_is_void(self):
+        for d in ([], ["lathe"]):
+            t = full()
+            t["questions"]["Q6_dependencies"] = d
+            self.assertEqual(check_term(t)["verdict"], "VOID", d)
+        t = full()
+        t["questions"]["Q6_dependencies"] = {"chain": [], "none_found_how": " "}
+        self.assertEqual(check_term(t)["verdict"], "VOID")
+
+    def test_invented_repo_paths_are_void(self):
+        t = full()
+        t["constructed"] = False
+        t["questions"]["Q2_conversion"]["source"] = "gr7_nonexistent_source_28aeafc.json"
+        t["questions"]["Q8_reexpression"]["evidence"] = "gr7_nonexistent_evidence_28aeafc.json"
+        r = check_term(t)
+        self.assertEqual(r["verdict"], "VOID")
+        self.assertTrue(any("Q2 source is not" in x for x in r["void"]))
+
+
+class SelfGradingFrames(unittest.TestCase):
+    def test_self_grading_phrases_are_unresolved(self):
+        for text, name in (("Retain monetary coordination where it works.", "where it works"),
+                           ("Money makes unlike goods commensurable.", "commensurable"),
+                           ("Divergence is expected between the two.", "divergence is expected"),
+                           ("Markets reach allocative efficiency.", "allocative efficiency"),
+                           ("The price signal will fix the shortage.", "price signal"),
+                           ("Market discipline keeps firms honest.", "market discipline")):
+            t = full()
+            t["claim"] = text
+            self.assertIn(f"UNRESOLVED_FRAME: {name}", check_term(t)["void"], text)
 
 
 if __name__ == "__main__":
