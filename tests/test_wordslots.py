@@ -774,3 +774,26 @@ class TestCli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Incommensurable(unittest.TestCase):
+    """WO-X9 (Indus, GPT, Grok, Kimi): a comparative across different units is not a comparison."""
+
+    def _more(self, u1, u2):
+        return claim("more", {"x1": {"text": "Es", "value": "8715", "unit": u1},
+                              "x2": {"text": "Em", "value": "47.975", "unit": u2},
+                              "x3": "energy per ton", "x4": "180 times"},
+                     evidential="ja'o")
+
+    def test_different_units_fail(self):
+        r = self._more("kWh/t_metal", "kWh/t_ore")
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertIn("INCOMMENSURABLE", r["located_error"]["rule"])
+
+    def test_same_units_pass(self):
+        r = self._more("kWh/t", "kWh/t")
+        self.assertEqual((r["verdict"], r["commensurable"]), ("PASS", "SAME_UNIT"))
+
+    def test_no_units_not_checked(self):
+        r = claim("more", {"x1": "a", "x2": "b", "x3": "c", "x4": "d"}, evidential="ja'o")
+        self.assertEqual(r["commensurable"], "UNITS_NOT_GIVEN")

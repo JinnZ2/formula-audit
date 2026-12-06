@@ -82,7 +82,8 @@ VERDICT (status DERIVED; VOID has none):
                se'o is applied to something external. What is filled is kept and usable; each
                missing item is listed with its name, its reason and where it
                came from. DEGRADED is not PASS and must not be read as one.
-    FAIL       a numeric slot value lies outside its declared bounds (located)
+    FAIL       a numeric slot value lies outside its declared bounds (located), or a
+               COMPARATIVE's x1 and x2 carry different units (INCOMMENSURABLE)
     UNDECIDED  a numeric slot value straddles its bounds
     VOID       unknown word; an undeclared field or slot; a bad tag (unknown
                evidential, reading, status, class); a value that would
@@ -607,6 +608,18 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
             if row["slot_state"] == "FILLED":
                 rec["ranges"] += _range_check(word, s, row["filling"], magnitude,
                                               get("source_path"))
+        # ---- a comparative compares in ONE property (x3): x1 and x2 in different units do not
+        # compare (WO-X9: "8,715 kWh per ton of metal is 180 times 47.975 kWh per ton of ore").
+        # Unit strings are compared after removing spaces; the same unit spelled two ways is
+        # flagged too, so write units one way. A filling without a unit is not checked.
+        incomm = None
+        if entry.get("class") == "COMPARATIVE":
+            u = {k: (filled.get(k) or {}).get("unit") if isinstance(filled.get(k), dict) else None
+                 for k in ("x1", "x2")}
+            rec["commensurable"] = "UNITS_NOT_GIVEN" if not (u["x1"] and u["x2"]) else (
+                "SAME_UNIT" if u["x1"].replace(" ", "") == u["x2"].replace(" ", "") else "DIFFERENT_UNITS")
+            if rec["commensurable"] == "DIFFERENT_UNITS":
+                incomm = u
         states = [r["state"] for r in rec["ranges"]]
         if "VOID" in states:
             r = next(x for x in rec["ranges"] if x["state"] == "VOID")
@@ -619,6 +632,11 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
                                       "rule": "value outside the declared bounds",
                                       "bounds": r["bounds"],
                                       "value": r["numcheck"]["intervals"]["lhs"]})
+        elif incomm:
+            rec.update(verdict="FAIL", status="DERIVED",
+                       located_error={"slot": "x2", "rule": "INCOMMENSURABLE: x1 in "
+                                      f"{incomm['x1']}, x2 in {incomm['x2']}; a comparative "
+                                      "compares in one property (x3)"})
         elif missing:
             rec.update(verdict="DEGRADED", status="DERIVED",
                        located_error={"slot": missing[0]["name"],
