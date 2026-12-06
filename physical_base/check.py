@@ -140,6 +140,9 @@ INSTRUMENT_DIRS = ("physical_base/", "tests/")
 # The rules a money figure was measured under. A currency unit is a frozen equation:
 # valid only under the regime that produced it (owner's rule, 2026-12-05). Every regime
 # change resets what the unit means, so a figure carries its regime or it is not a measure.
+# needs whose access without money a cross-date or cross-place comparison declares
+NEEDS = ("water", "sanitation", "food", "shelter_or_land", "warmth", "mobility")
+ACCESS = {"YES", "NO", "PARTIAL"}
 REGIME = ("monetary_policy", "exchange_rate", "accounting", "banking_regulation", "governance")
 
 
@@ -336,6 +339,28 @@ def check_term(t):
             if changed and _no_text(q["Q4_spread"].get("bridge")):
                 void.append(f"Q4 regime changed across the spread ({changed}): not the same "
                             f"unit unless a bridge says how the figures were made comparable")
+            # Owner's rule (2026-12-06): a price series counts what was bought, never the needs
+            # that moved from free to paid (land by homestead, a toilet, food from a church
+            # meal, walking to it). Each point declares, per need, whether it was reachable
+            # without money there and then, and what gates it.
+            gaps, moved = [], []
+            for i, x in enumerate(regs):
+                acc = x.get("access")
+                for n in NEEDS:
+                    a_ = acc.get(n) if isinstance(acc, dict) else None
+                    if not isinstance(a_, dict) or a_.get("without_money") not in ACCESS \
+                            or _no_text(a_.get("gate")):
+                        gaps.append(f"{i}:{n}")
+            if gaps:
+                void.append(f"Q4 access to needs not declared {gaps} (per point and need: "
+                            f"without_money YES/NO/PARTIAL and the gate in words)")
+            else:
+                moved = [n for n in NEEDS
+                         if len({x["access"][n]["without_money"] for x in regs}) > 1]
+                if moved and _no_text(q["Q4_spread"].get("access_bridge")):
+                    void.append(f"Q4 needs moved behind or out from money across the spread "
+                                f"({moved}): the same figure buys a different share of living "
+                                f"unless an access_bridge says how that was counted")
 
     s = q.get("Q5_supply")
     if isinstance(s, dict) and s.get("physical_supply_exists") is not None \

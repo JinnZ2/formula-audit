@@ -74,6 +74,17 @@ dates or places whose regimes differ needs a `bridge` saying how the figures wer
 comparable, or it is VOID. An inflation index is one bridge for one of the five; it
 does not bridge the others.
 
+A price index counts what people bought. It does not count needs that moved from free to
+paid (owner's rule, 2026-12-06). Land could be had by homesteading into the 1970s and is now
+bought; relieving yourself outdoors carried no law in 1950 and draws a citation in many
+places now; a hungry household once walked to a church meal or a farmers' market, and now
+reaches a food shelf by car, which needs fuel, maintenance and insurance, on roads it
+cannot walk. So each point in a Q4 spread declares `access` per need (water, sanitation,
+food, shelter_or_land, warmth, mobility): `without_money` YES, NO or PARTIAL, and the
+`gate` in words (fee, law, distance, vehicle). If a need moved between points, the spread
+needs an `access_bridge` saying how that was counted, or it is VOID. Not checked by code:
+whether the declared access is true; it is not yet bound to a held source.
+
 Self-grading terms are frames too: "where it works", "commensurable", "divergence
 is expected", "allocative efficiency", "price signal", "market discipline". Each
 measures success in the unit under test. They stay UNRESOLVED_FRAME until scored in
