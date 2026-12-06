@@ -122,6 +122,19 @@ def _no_text(v):
 
 INSTRUMENT_DIRS = ("physical_base/", "tests/")
 
+# The rules a money figure was measured under. A currency unit is a frozen equation:
+# valid only under the regime that produced it (owner's rule, 2026-12-05). Every regime
+# change resets what the unit means, so a figure carries its regime or it is not a measure.
+REGIME = ("monetary_policy", "exchange_rate", "accounting", "banking_regulation", "governance")
+
+
+def _regime_gaps(reg):
+    """Missing or undeclared regime slots. UNDECLARED is allowed as a value and listed."""
+    if not isinstance(reg, dict):
+        return list(REGIME)
+    return [k for k in REGIME
+            if _no_text(reg.get(k)) or str(reg.get(k)).strip().upper() == "UNDECLARED"]
+
 
 def _missing(obj, keys):
     if not isinstance(obj, dict):
@@ -214,6 +227,11 @@ def check_term(t):
             q["Q2_conversion"]["source"], q["Q2_conversion"].get("held")):
         void.append("Q2 source not held in the repo (an existing path, or a URL/DOI with "
                     "held {path, sha256})")
+    if isinstance(q.get("Q2_conversion"), dict):
+        g = _regime_gaps(q["Q2_conversion"].get("regime"))
+        if g:
+            void.append(f"Q2 regime not declared: {g} (a money figure is valid only "
+                        f"under the rules that produced it)")
 
     b = q.get("Q3_boundary")
     m = _missing(b, ("inside", "outside", "cut_sensitivity"))
@@ -235,6 +253,18 @@ def check_term(t):
         m = ["across needs words"]
     if m:
         void.append(f"Q4 spread missing {m} (one number standing for many)")
+    regs = (q.get("Q4_spread") or {}).get("regimes") if isinstance(q.get("Q4_spread"), dict) else None
+    if regs is not None:
+        if not isinstance(regs, list) or not all(isinstance(x, dict) for x in regs):
+            void.append("Q4 regimes must be a list of regime objects, one per date/place")
+        else:
+            changed = [k for k in REGIME if len({str(x.get(k)).strip() for x in regs}) > 1]
+            undeclared = sorted({g for x in regs for g in _regime_gaps(x)})
+            if undeclared:
+                void.append(f"Q4 regime not declared across the spread: {undeclared}")
+            if changed and _no_text(q["Q4_spread"].get("bridge")):
+                void.append(f"Q4 regime changed across the spread ({changed}): not the same "
+                            f"unit unless a bridge says how the figures were made comparable")
 
     s = q.get("Q5_supply")
     if isinstance(s, dict) and s.get("physical_supply_exists") is not None \

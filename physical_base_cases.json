@@ -54,7 +54,7 @@
      {"quantity": "steel per part", "unit": "kg"},
      {"quantity": "labour time per part", "unit": "s"}
     ]},
-    "Q2_conversion": {"rate": "CONSTRUCTED", "unit": "J per currency unit", "place": "CONSTRUCTED", "date": "CONSTRUCTED", "source": "CONSTRUCTED example, no source"},
+    "Q2_conversion": {"rate": "CONSTRUCTED", "unit": "J per currency unit", "place": "CONSTRUCTED", "date": "CONSTRUCTED", "source": "CONSTRUCTED example, no source", "regime": {"monetary_policy": "CONSTRUCTED placeholder", "exchange_rate": "CONSTRUCTED placeholder", "accounting": "CONSTRUCTED placeholder", "banking_regulation": "CONSTRUCTED placeholder", "governance": "CONSTRUCTED placeholder"}},
     "Q3_boundary": {"inside": "shop energy, steel, labour", "outside": "steel mill energy", "cut_sensitivity": "HOLDS"},
     "Q4_spread": {"across": "two constructed shops", "range": "CONSTRUCTED"},
     "Q5_supply": {"physical_supply_exists": true, "supplier": "constructed local steel stock"},

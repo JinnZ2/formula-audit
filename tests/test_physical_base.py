@@ -369,5 +369,46 @@ class RelationsFromWOI15(unittest.TestCase):
         self.assertEqual(check_term(t)["verdict"], "PASS")
 
 
+class RegimeRule(unittest.TestCase):
+    """Owner's rule (2026-12-05): monetary, exchange-rate, accounting, banking and governance
+    rules change what a currency unit means; a money figure carries its regime."""
+
+    def test_q2_without_regime_is_void(self):
+        t = full()
+        t["questions"]["Q2_conversion"].pop("regime")
+        r = check_term(t)
+        self.assertTrue(any("Q2 regime not declared" in x for x in r["void"]))
+
+    def test_undeclared_regime_slot_is_listed(self):
+        t = full()
+        t["questions"]["Q2_conversion"]["regime"]["accounting"] = "UNDECLARED"
+        r = check_term(t)
+        self.assertTrue(any("accounting" in x for x in r["void"] if "regime" in x))
+
+    def regs(self, a, b, bridge=None):
+        t = full()
+        base = dict(t["questions"]["Q2_conversion"]["regime"])
+        r1, r2 = dict(base), dict(base)
+        r1.update(a)
+        r2.update(b)
+        t["questions"]["Q4_spread"]["regimes"] = [r1, r2]
+        if bridge is not None:
+            t["questions"]["Q4_spread"]["bridge"] = bridge
+        return check_term(t)
+
+    def test_regime_change_across_dates_needs_a_bridge(self):
+        r = self.regs({"exchange_rate": "Bretton Woods peg, 1960"},
+                      {"exchange_rate": "floating, 1980"})
+        self.assertTrue(any("regime changed across the spread" in x for x in r["void"]))
+        r = self.regs({"exchange_rate": "Bretton Woods peg, 1960"},
+                      {"exchange_rate": "floating, 1980"},
+                      bridge="both re-expressed as tonnes of copper delivered at the same port")
+        self.assertFalse(any("regime changed" in x for x in r["void"]))
+
+    def test_same_regime_needs_no_bridge(self):
+        r = self.regs({}, {})
+        self.assertFalse(any("regime" in x for x in r["void"]))
+
+
 if __name__ == "__main__":
     unittest.main()

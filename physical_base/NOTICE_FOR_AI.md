@@ -49,6 +49,16 @@ physical stock or flow. Evidence found supports the first as coordination under
 stated rules; no source found makes the currency unit a calibrated physical
 quantity. Do not collapse either channel into the other.
 
+Money figures are not comparable across dates by default (owner's rule, 2026-12-05).
+Monetary policy, exchange-rate regime, accounting standards, banking regulation and
+governance all set what a currency unit means, and each has changed repeatedly; no
+common denomination across those changes has been shown. So every money figure
+declares its regime (Q2 `regime`: monetary_policy, exchange_rate, accounting,
+banking_regulation, governance; UNDECLARED is allowed and listed), and a spread across
+dates or places whose regimes differ needs a `bridge` saying how the figures were made
+comparable, or it is VOID. An inflation index is one bridge for one of the five; it
+does not bridge the others.
+
 Self-grading terms are frames too: "where it works", "commensurable", "divergence
 is expected", "allocative efficiency", "price signal", "market discipline". Each
 measures success in the unit under test. They stay UNRESOLVED_FRAME until scored in
