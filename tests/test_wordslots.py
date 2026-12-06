@@ -828,8 +828,8 @@ class SameNameUnits(unittest.TestCase):
     """Owner, voice 2026-12-06: flag a unit name that means different things when stated the same."""
 
     def _more(self, u1, u2):
-        return claim("more", {"x1": {"text": "a", "value": "1", "unit": u1, "basis": "b"},
-                              "x2": {"text": "b", "value": "2", "unit": u2, "basis": "b"},
+        return claim("more", {"x1": {"text": "a", "value": "1", "unit": u1, "basis": "tonne of b"},
+                              "x2": {"text": "b", "value": "2", "unit": u2, "basis": "tonne of b"},
                               "x3": "c", "x4": "d"}, evidential="ja'o")
 
     def test_bare_ton_is_degraded(self):
@@ -944,3 +944,54 @@ class Basis(unittest.TestCase):
     def test_text_only_comparatives_are_not_held_to_basis(self):
         r = claim("more", {"x1": "a", "x2": "b", "x3": "c", "x4": "d"}, evidential="ja'o")
         self.assertNotIn("basis", r)
+
+
+class BasisX12(unittest.TestCase):
+    """WO-X12 (Grok, Indus, GPT, Kimi) on the basis check: one referent read as two, two read as
+    one, a conversion that bridges nothing, and bypasses of the same-name scan."""
+
+    def _rec(self, b1, b2, x3="energy per tonne", conv=None, u="kWh/tonne"):
+        x1 = {"text": "a", "value": "8715", "unit": u, "basis": b1}
+        x2 = {"text": "b", "value": "47.975", "unit": u, "basis": b2}
+        if conv:
+            x2["conversion"] = conv
+        return claim("more", {"x1": x1, "x2": x2, "x3": x3, "x4": "180 times"}, evidential="ja'o")
+
+    def test_spelling_is_not_referent(self):
+        for a, b in (("tonne of ore", "tonnes of ore"), ("tonne of ore", "tonne  of ore"),
+                     ("tonne of ore", "metric ton of ore")):
+            self.assertEqual(self._rec(a, b)["basis"], "SAME_BASIS", (a, b))
+
+    def test_basis_without_of_what_is_degraded(self):
+        r = self._rec("copper", "copper")
+        self.assertEqual(r["verdict"], "DEGRADED")
+
+    def test_equal_bases_against_x3_naming_two(self):
+        r = self._rec("tonne of copper", "tonne of copper",
+                      x3="energy per tonne: of metal versus of ore")
+        self.assertEqual((r["verdict"], r["basis"]), ("UNDECIDED", "BASIS_CONFLICTS_X3"))
+
+    def test_conversion_must_bridge_the_two_bases(self):
+        bad = {"value": "3600", "unit": "s/h", "from": "hour of work", "to": "second of work",
+               "chosen_by": "runner"}
+        r = self._rec("tonne of metal", "tonne of ore", conv=bad)
+        self.assertEqual((r["verdict"], r["basis"]), ("UNDECIDED", "CONVERSION_DOES_NOT_BRIDGE"))
+        good = dict(bad, **{"value": "0.01", "unit": "tonne/tonne", "from": "tonnes of ore",
+                            "to": "tonne of metal"})
+        self.assertEqual(self._rec("tonne of metal", "tonne of ore", conv=good)["basis"],
+                         "BASIS_CONVERTED")
+
+    def test_conversion_unit_is_scanned(self):
+        conv = {"value": "1", "unit": "dram", "from": "tonne of ore", "to": "tonne of metal",
+                "chosen_by": "runner"}
+        r = self._rec("tonne of metal", "tonne of ore", conv=conv)
+        self.assertEqual(r["verdict"], "DEGRADED")
+
+    def test_degree_sign_and_homoglyph_and_kiloton(self):
+        from wordslots.check import same_name_units, _mixed_script
+        self.assertTrue(same_name_units("°F"))
+        self.assertTrue(same_name_units("°"))
+        self.assertTrue(same_name_units("megaton"))
+        self.assertIn("knot", same_name_units("kt")[0]["meanings"])
+        self.assertTrue(_mixed_script("t\u03bfn"))
+        self.assertFalse(_mixed_script("tonne"))
