@@ -22,9 +22,10 @@ def full():
 
 
 
-def access_all(state, gate="CONSTRUCTED: walk to it"):
+def access_all(state, gate="CONSTRUCTED: walk to it", gates=None):
     from physical_base.check import NEEDS
-    return {n: {"without_money": state, "gate": gate} for n in NEEDS}
+    g = gates or (["NONE"] if state == "YES" else ["FEE"])
+    return {n: {"without_money": state, "gate": gate, "gates": list(g)} for n in NEEDS}
 
 class Worked(unittest.TestCase):
     def test_cases_verdicts(self):
@@ -617,8 +618,10 @@ class GatedNeeds(unittest.TestCase):
     def test_needs_moved_behind_money_need_a_bridge(self):
         old = access_all("YES", "CONSTRUCTED: homestead claim; church meal on foot")
         new = access_all("YES")
-        new["shelter_or_land"] = {"without_money": "NO", "gate": "CONSTRUCTED: purchase only"}
-        new["food"] = {"without_money": "PARTIAL", "gate": "CONSTRUCTED: food shelf, needs a car"}
+        new["shelter_or_land"] = {"without_money": "NO", "gate": "CONSTRUCTED: purchase only",
+                                  "gates": ["FEE", "PROPERTY"]}
+        new["food"] = {"without_money": "PARTIAL", "gate": "CONSTRUCTED: food shelf, needs a car",
+                       "gates": ["VEHICLE", "FUEL", "INSURANCE"]}
         v = self.spread(old, new)
         self.assertTrue(any("moved" in x and "shelter_or_land" in x and "food" in x for x in v))
         self.assertEqual(self.spread(old, new, bridge="CONSTRUCTED: counted as added cost per month"), [])
@@ -626,6 +629,41 @@ class GatedNeeds(unittest.TestCase):
     def test_same_access_needs_no_bridge(self):
         self.assertEqual(self.spread(access_all("NO", "CONSTRUCTED: fee"),
                                      access_all("NO", "CONSTRUCTED: fee")), [])
+
+
+class FromWOX5Review(unittest.TestCase):
+    """Review of PR #22 at cf36cca (2026-12-06; runner not stated in the paste). Three ways
+    past the gated-needs rule: the walk-to-drive move kept YES and changed only the gate;
+    a cross-date spread with no regimes list was never asked; a gate of two letters."""
+
+    def spread(self, a, b, bridge=None):
+        t = full()
+        base = dict(t["questions"]["Q2_conversion"]["regime"])
+        t["questions"]["Q4_spread"]["regimes"] = [dict(base, access=a), dict(base, access=b)]
+        if bridge is not None:
+            t["questions"]["Q4_spread"]["access_bridge"] = bridge
+        return [x for x in check_term(t)["void"] if "access" in x or "needs" in x]
+
+    def test_walk_to_drive_moves_food_even_with_yes_both_times(self):
+        old = access_all("YES", "CONSTRUCTED: walked to the church meal", ["DISTANCE"])
+        new = access_all("YES", "CONSTRUCTED: drove to the food shelf",
+                         ["VEHICLE", "FUEL", "INSURANCE"])
+        v = self.spread(old, new)
+        self.assertTrue(any("moved" in x and "food" in x for x in v))
+        self.assertEqual(self.spread(old, new, bridge="CONSTRUCTED: car cost counted"), [])
+
+    def test_cross_date_spread_without_regimes_is_void(self):
+        t = full()
+        t["questions"]["Q4_spread"] = {"across": "CONSTRUCTED: 1900 and 2020, same place",
+                                       "range": "CONSTRUCTED"}
+        self.assertTrue(any("crosses dates ['1900', '2020']" in x for x in check_term(t)["void"]))
+        t["questions"]["Q4_spread"]["across"] = "CONSTRUCTED: two shops, one date"
+        self.assertFalse(any("crosses dates" in x for x in check_term(t)["void"]))
+
+    def test_gates_come_from_the_closed_set(self):
+        for bad in (["ab"], [], None, ["NONE", "FEE"], "FEE"):
+            a = access_all("YES"); a["water"]["gates"] = bad
+            self.assertTrue(any("0:water" in x for x in self.spread(a, access_all("YES"))), bad)
 
 
 if __name__ == "__main__":

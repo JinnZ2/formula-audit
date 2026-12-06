@@ -80,9 +80,14 @@ bought; relieving yourself outdoors carried no law in 1950 and draws a citation 
 places now; a hungry household once walked to a church meal or a farmers' market, and now
 reaches a food shelf by car, which needs fuel, maintenance and insurance, on roads it
 cannot walk. So each point in a Q4 spread declares `access` per need (water, sanitation,
-food, shelter_or_land, warmth, mobility): `without_money` YES, NO or PARTIAL, and the
-`gate` in words (fee, law, distance, vehicle). If a need moved between points, the spread
-needs an `access_bridge` saying how that was counted, or it is VOID. Not checked by code:
+food, shelter_or_land, warmth, mobility): `without_money` YES, NO or PARTIAL, `gates`
+from a closed list (NONE, FEE, LAW, PERMIT, DISTANCE, VEHICLE, FUEL, INSURANCE, LICENCE,
+ID, PROPERTY, MEMBERSHIP, SCHEDULE) and the `gate` in words. A need moved if its answer or
+its gates changed (walking to a church meal and driving to a food shelf are both YES; the
+move is in the gates). A moved need requires an `access_bridge`, or the spread is VOID. A
+spread whose `across` names two or more years needs a `regimes` list, so it cannot skip
+the question by leaving the list out. Places are not detected this way: a cross-place
+spread without a regimes list is not caught by code. Not checked by code:
 whether the declared access is true; it is not yet bound to a held source.
 
 Self-grading terms are frames too: "where it works", "commensurable", "divergence
