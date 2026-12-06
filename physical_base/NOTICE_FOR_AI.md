@@ -11,12 +11,18 @@ What the checker does and does not do. It checks FORM: every question answered
 (an answer with no letter or digit counts as unanswered), units physical, money
 never used as its own re-expression, `holds: true` carrying HELD evidence, and a
 non-CONSTRUCTED Q2 source that is HELD. Held means the thing pointed at is in this
-repo: an existing repo path, or a URL/DOI plus a copy in the repo bound by sha256
-(`held` / `evidence_held`: {path, sha256}). A bare URL cannot be checked offline
-and does not count. It does NOT check that
+repo, outside the checker's own files (`physical_base/`, `tests/`): an existing repo
+path, or a URL/DOI plus a copy bound by sha256 (`held` / `evidence_held`: {path,
+sha256}) that CONTAINS that exact URL or DOI (copies go in `evidence/`). A bare URL
+cannot be checked offline and does not count. Prose answers (who gains, how it could
+be done without money, what was searched, inside/outside) need words, not a token. It
+does NOT check that
 the sources say what the record claims, or that an answer is not invented. A PASS
 is therefore a record a reader can audit, not a verified claim: follow the
-locators before building on it.
+locators before building on it. Seven rounds of attacks (Indus, GPT, Grok, 2026-12-05)
+each found a new way to satisfy the form without the substance; each was closed as a
+class. The last class cannot be closed by code: whether the held copy supports the
+claim. That check is a reader's.
 
 "A money term with no record may not carry load" is a rule for agents, not a
 gate the code enforces. `scan.py` finds candidate terms and drafts VOID records;

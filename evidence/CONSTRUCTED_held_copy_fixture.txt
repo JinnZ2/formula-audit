@@ -1,0 +1,3 @@
+CONSTRUCTED test fixture for tests/test_physical_base.py. Not evidence of anything.
+Stands in for a held copy of: https://example.invalid/rates-2026-12-06
+and: https://example.invalid/bracket-evidence

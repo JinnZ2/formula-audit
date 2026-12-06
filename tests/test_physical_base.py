@@ -192,9 +192,10 @@ class BypassesFromWOI14(unittest.TestCase):
 
     def test_locator_forms(self):
         from physical_base.check import _has_locator
-        for ok in ("physical_base_cases.json", "see physical_base/check.py"):
+        for ok in ("physical_base_cases.json", "evidence/README.md"):
             self.assertTrue(_has_locator(ok), ok)
         for bad in (" ", "industry knowledge", None, "everyone knows",
+                    "see physical_base/check.py", "tests/test_physical_base.py",
                     "gr7_nonexistent_source.json", "runs/copper_seed0.json",
                     "https://example.org/x", "doi:10.1000/182", "10.1016/j.x.2016.01.001"):
             self.assertFalse(_has_locator(bad), bad)
@@ -238,8 +239,9 @@ class SelfGradingFrames(unittest.TestCase):
 class ClassesFromWOGR8(unittest.TestCase):
     """Indus WO-GR8 (2026-12-05) at 46d9b20: the fixes had closed instances, not classes."""
 
-    HELD = {"path": "physical_base_cases.json",
-            "sha256": hashlib.sha256((ROOT / "physical_base_cases.json").read_bytes()).hexdigest()}
+    HELD = {"path": "evidence/CONSTRUCTED_held_copy_fixture.txt",
+            "sha256": hashlib.sha256(
+                (ROOT / "evidence/CONSTRUCTED_held_copy_fixture.txt").read_bytes()).hexdigest()}
 
     def url_term(self, held=None, ev_held=None):
         t = full()
@@ -282,7 +284,7 @@ class ClassesFromWOGR8(unittest.TestCase):
 
     def test_real_answers_in_any_script_count(self):
         from physical_base.check import _blank
-        for ok in ("none", "0", "水", "лом", "40 kg"):
+        for ok in ("none", "0", "水", "лом", "40 kg"):  # _blank: any letter/digit; prose uses _no_text
             self.assertFalse(_blank(ok), ok)
 
 
@@ -318,6 +320,53 @@ class ShapesFromGrokWOGR8(unittest.TestCase):
         t = full()
         t["questions"] = [1, 2, 3]
         self.assertEqual(check_term(t)["verdict"], "VOID")
+
+
+class RelationsFromWOI15(unittest.TestCase):
+    """Indus WO-I15 (2026-12-05) at 343b518: N1b held copy unrelated to its URL; N2b "0" answers."""
+
+    def url_term(self, held):
+        t = full()
+        t["constructed"] = False
+        t["questions"]["Q2_conversion"]["source"] = "https://example.invalid/rates-2026-12-06"
+        t["questions"]["Q2_conversion"]["held"] = held
+        return t
+
+    def sha(self, rel):
+        return hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
+
+    def test_n1b_held_copy_must_contain_its_url(self):
+        unrelated = {"path": "physical_base_cases.json", "sha256": self.sha("physical_base_cases.json")}
+        r = check_term(self.url_term(unrelated))
+        self.assertTrue(any("Q2 source not held" in x for x in r["void"]))
+
+    def test_checker_files_are_not_evidence(self):
+        for rel in ("physical_base/check.py", "tests/test_physical_base.py"):
+            r = check_term(self.url_term({"path": rel, "sha256": self.sha(rel)}))
+            self.assertTrue(any("Q2 source not held" in x for x in r["void"]), rel)
+
+    def test_tied_copy_counts(self):
+        rel = "evidence/CONSTRUCTED_held_copy_fixture.txt"
+        r = check_term(self.url_term({"path": rel, "sha256": self.sha(rel)}))
+        self.assertFalse(any(x.startswith("Q2") for x in r["void"]))
+
+    def test_n2b_digit_answers_are_not_prose(self):
+        for junk in ("0", "7", "42", "x", "水"):
+            t = full()
+            q = t["questions"]
+            q["Q4_spread"]["across"] = junk
+            q["Q7_interest"] = junk
+            q["Q8_reexpression"]["claim_in_physical_units"] = junk
+            q["Q9_without_money"] = junk
+            r = check_term(t)
+            self.assertEqual(r["verdict"], "VOID", junk)
+            for tag in ("Q4", "Q7", "Q8", "Q9"):
+                self.assertTrue(any(x.startswith(tag) for x in r["void"]), (tag, junk))
+
+    def test_numeric_slots_still_take_numbers(self):
+        t = full()
+        t["questions"]["Q4_spread"]["range"] = "2.1-2.8"
+        self.assertEqual(check_term(t)["verdict"], "PASS")
 
 
 if __name__ == "__main__":

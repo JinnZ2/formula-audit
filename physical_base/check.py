@@ -112,6 +112,17 @@ def _blank(v):
     return not any(unicodedata.category(c)[0] in "LN" for c in v)
 
 
+def _no_text(v):
+    """A prose answer (who, where, how, what was tried) needs words, not a token.
+    Fewer than two letters = not an answer (Indus WO-I15, N2b: "0" passed).
+    Numeric slots (rate, range) are not held to this; they use _blank."""
+    return _blank(v) or (isinstance(v, str)
+                         and sum(unicodedata.category(c)[0] == "L" for c in v) < 2)
+
+
+INSTRUMENT_DIRS = ("physical_base/", "tests/")
+
+
 def _missing(obj, keys):
     if not isinstance(obj, dict):
         return list(keys)
@@ -125,14 +136,26 @@ URL_OR_DOI = re.compile(r"(https?://\S+|doi:\s*\S+|\b10\.\d{4,9}/\S+)", re.I)
 PATH_LOC = re.compile(r"[\w./-]+\.(json|py|md|csv|txt|pdf)\b", re.I)
 
 
-def _held_ok(held, base):
-    """A held copy: {"path": repo path, "sha256": hex}; the file must exist and hash the same."""
+def _held_ok(held, base, locator=None):
+    """A held copy: {"path": repo path, "sha256": hex}. It must exist, hash the same, sit
+    outside the checker's own files, and, when it stands for a URL/DOI, contain that exact
+    locator text, so the copy is tied to the address it vouches for (Indus WO-I15, N1b:
+    an .invalid URL was vouched for by check.py). Whether the copy SAYS what the record
+    claims is not checked: that needs a reader."""
     if not isinstance(held, dict) or _blank(held.get("path")) or _blank(held.get("sha256")):
         return False
-    f = base / held["path"]
+    rel = held["path"].strip().lstrip("./")
+    if rel.startswith(INSTRUMENT_DIRS):
+        return False
+    f = base / rel
     if not f.is_file():
         return False
-    return hashlib.sha256(f.read_bytes()).hexdigest() == held["sha256"].strip().lower()
+    data = f.read_bytes()
+    if hashlib.sha256(data).hexdigest() != held["sha256"].strip().lower():
+        return False
+    if locator is not None:
+        return locator.strip() in data.decode("utf-8", "replace")
+    return True
 
 
 def _has_locator(text, held=None, root=None):
@@ -147,8 +170,11 @@ def _has_locator(text, held=None, root=None):
         return False
     base = Path(root) if root else ROOT
     if URL_OR_DOI.search(text):
-        return _held_ok(held, base)
-    return any((base / m.group(0)).is_file() for m in PATH_LOC.finditer(text))
+        return _held_ok(held, base, locator=URL_OR_DOI.search(text).group(0))
+    # a repo path counts if it exists and is not the checker's own code or tests
+    return any((base / m.group(0)).is_file()
+               and not m.group(0).lstrip("./").startswith(INSTRUMENT_DIRS)
+               for m in PATH_LOC.finditer(text))
 
 
 def check_term(t):
@@ -191,6 +217,8 @@ def check_term(t):
 
     b = q.get("Q3_boundary")
     m = _missing(b, ("inside", "outside", "cut_sensitivity"))
+    if not m and (_no_text(b.get("inside")) or _no_text(b.get("outside"))):
+        m = ["inside/outside need words"]
     if m:
         void.append(f"Q3 boundary missing {m}")
     else:
@@ -203,6 +231,8 @@ def check_term(t):
             void.append("Q3 cut sensitivity UNTESTED")
 
     m = _missing(q.get("Q4_spread"), ("across", "range"))
+    if not m and _no_text(q["Q4_spread"].get("across")):
+        m = ["across needs words"]
     if m:
         void.append(f"Q4 spread missing {m} (one number standing for many)")
 
@@ -216,7 +246,7 @@ def check_term(t):
     else:
         if s["physical_supply_exists"] is False and t.get("relies_on_purchase", True):
             fail.append("Q5 no physical supply, but the claim relies on buying it")
-        if not s.get("supplier"):
+        if _no_text(s.get("supplier")):
             void.append("Q5 supplier not named")
 
     d = q.get("Q6_dependencies")
@@ -231,15 +261,15 @@ def check_term(t):
         void.append(f"Q6 chain must be a list, got {type(d.get('chain')).__name__}")
     elif any(_blank(x) if isinstance(x, str) else True for x in d["chain"]):
         void.append("Q6 chain entries must be non-blank text")
-    elif not d["chain"] and _blank(d.get("none_found_how")):
+    elif not d["chain"] and _no_text(d.get("none_found_how")):
         void.append("Q6 empty chain without none_found_how")
 
-    if _blank(q.get("Q7_interest")) if not isinstance(q.get("Q7_interest"), (list, dict)) \
+    if _no_text(q.get("Q7_interest")) if not isinstance(q.get("Q7_interest"), (list, dict)) \
             else not q.get("Q7_interest"):
         void.append("Q7 who gains if unexamined: not declared")
 
     r = q.get("Q8_reexpression")
-    if not isinstance(r, dict) or _blank(r.get("claim_in_physical_units")) \
+    if not isinstance(r, dict) or _no_text(r.get("claim_in_physical_units")) \
             or not isinstance(r.get("holds"), bool):
         void.append("Q8 claim not restated without money / holds not tested")
     elif r["holds"] is False:
@@ -249,7 +279,7 @@ def check_term(t):
         void.append("Q8 holds asserted without held evidence (an existing repo path, or a "
                     "URL/DOI with evidence_held {path, sha256})")
 
-    if _blank(q.get("Q9_without_money")):
+    if _no_text(q.get("Q9_without_money")):
         void.append("Q9 no-money route not considered")
 
     frames = [name for name, rx in FRAMES if rx.search(t.get("claim", ""))]
