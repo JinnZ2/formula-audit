@@ -127,10 +127,32 @@ SAME_NAME = json.loads((Path(__file__).resolve().parent / "same_name_units.json"
 _EXACT = {w: k for k, v in SAME_NAME["names"].items() for w in v["written"] if len(w) < 3}
 _FOLDED = {w.lower(): k for k, v in SAME_NAME["names"].items() for w in v["written"] if len(w) >= 3}
 _QUALIFIED = {m["qualified"].lower() for v in SAME_NAME["names"].values() for m in v["meanings"]}
-_UNIT_TOKEN = re.compile(r"[A-Za-z_][A-Za-z_.]*")
+_UNIT_TOKEN = re.compile(r"°[A-Za-z]?|[A-Za-z_][A-Za-z_.]*")   # ° added: WO-X12 (Indus, Kimi)
 _QUALIFIER_WORDS = re.compile(
     r"\b(short|long|metric|assay|register|US|UK|imperial|troy|avoirdupois|nautical|statute|survey|"
     r"international|apothecaries|fluid|fl)\.?[\s-]+(?=[A-Za-z])", re.I)
+
+
+_UNIT_WORDS = {"tonnes": "tonne", "metric ton": "tonne", "metric tons": "tonne",
+               "metric tonne": "tonne", "metric tonnes": "tonne", "t": "tonne"}
+
+
+def _basis_norm(text):
+    """WO-X12 (Kimi, Indus, GPT): spelling is not referent. Fold case, collapse spaces, read
+    'metric ton' and 'tonnes' as tonne, and drop a plural s on each word."""
+    t = " ".join((text or "").lower().split())
+    for k in sorted(_UNIT_WORDS, key=len, reverse=True):
+        t = re.sub(rf"\b{re.escape(k)}\b", _UNIT_WORDS[k], t)
+    return " ".join(w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+                    for w in t.split())
+
+
+def _mixed_script(unit):
+    """WO-X12 (Kimi): a Greek or Cyrillic look-alike letter ('tοn') hid a bare name."""
+    import unicodedata
+    names = [unicodedata.name(c, "") for c in unit if c.isalpha() and ord(c) > 127 and c != "°"]
+    return [n for n in names if n.startswith(("GREEK", "CYRILLIC"))] and \
+        any(c.isascii() and c.isalpha() for c in unit)
 
 
 def _bare(tok):
@@ -716,23 +738,48 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
                     if not b[k]:
                         lack(f"{k} basis", "basis", "a numeric comparative names what each side's "
                              f"unit is per or of (basis); {k} has none")
+                for k in ("x1", "x2"):
+                    if b[k] and " of " not in f" {_basis_norm(b[k])} ":
+                        # WO-X12 (Grok "copper", GPT "material"): a basis that names no
+                        # "<unit> of <what>" cannot say which referent
+                        lack(f"{k} basis", "basis", f"basis {b[k]!r} names no '<unit> of <what>' "
+                             "(e.g. 'tonne of ore')")
+                        b[k] = None
                 if b["x1"] and b["x2"]:
-                    if b["x1"].lower() == b["x2"].lower():
+                    n1, n2 = _basis_norm(b["x1"]), _basis_norm(b["x2"])
+                    x3 = filled.get("x3")
+                    x3 = x3.get("text") if isinstance(x3, dict) else x3
+                    named = {_basis_norm(m) for m in re.findall(r"\bof\s+([A-Za-z][A-Za-z ]*?)(?=\s+(?:versus|vs\.?|and|against)\b|[,;:.)]|$)", x3 or "", re.I)}
+                    if n1 == n2 and len(named) >= 2:
+                        # WO-X12 (Indus, Kimi): equal basis strings while x3 names two referents
+                        rec["basis"] = "BASIS_CONFLICTS_X3"
+                        basis_differs = {"x1": b["x1"], "x2": b["x2"] + f" (x3 names: {', '.join(sorted(named))})"}
+                    elif n1 == n2:
                         rec["basis"] = "SAME_BASIS"
                     else:
-                        conv = [side[k].get("conversion") for k in side if side[k].get("conversion")]
-                        if conv:
+                        conv = [(k, side[k]["conversion"]) for k in side if side[k].get("conversion")]
+                        bridged = [c for k, c in conv
+                                   if {_basis_norm(c["from"]), _basis_norm(c["to"])} == {n1, n2}]
+                        if bridged:
                             rec["basis"] = "BASIS_CONVERTED"
-                            rec["conversion"] = conv[0]
+                            rec["conversion"] = bridged[0]
                         else:
-                            rec["basis"] = "BASIS_DIFFERS"
+                            # WO-X12 (Kimi, Indus, GPT): a conversion whose from/to do not name the
+                            # two bases is not a bridge
+                            rec["basis"] = "CONVERSION_DOES_NOT_BRIDGE" if conv else "BASIS_DIFFERS"
                             basis_differs = b
         # ---- a unit whose name names several quantities (any class) ----
         mag = claim.get("magnitude")
         units = [(k, f["unit"]) for k, f in filled.items() if isinstance(f, dict) and f.get("unit")]
+        units += [(f"{k} conversion", f["conversion"]["unit"]) for k, f in filled.items()
+                  if isinstance(f, dict) and isinstance(f.get("conversion"), dict)
+                  and f["conversion"].get("unit")]               # WO-X12 (GPT): not scanned
         if isinstance(mag, dict) and mag.get("unit"):
             units.append(("magnitude", mag["unit"]))    # WO-X11 (Indus, GPT): magnitude was not scanned
         for k, unit in units:
+            if _mixed_script(unit):
+                lack(f"{k} unit", "unit", f"unit {unit!r} mixes Latin with Greek or Cyrillic "
+                     "letters; write it in one script")
             if True:
                 for hit in same_name_units(unit):
                     rec.setdefault("same_name_units", []).append(dict(hit, slot=k))
@@ -777,7 +824,7 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
                                       "bounds": r["bounds"]})
         elif basis_differs:
             rec.update(verdict="UNDECIDED", status="DERIVED",
-                       located_error={"slot": "x2", "rule": "BASIS_DIFFERS: x1 per "
+                       located_error={"slot": "x2", "rule": f"{rec['basis']}: x1 per "
                                       f"{basis_differs['x1']}, x2 per {basis_differs['x2']}; record "
                                       "the conversion (value, unit, from, to, chosen_by) or the "
                                       "comparison is not decided"})

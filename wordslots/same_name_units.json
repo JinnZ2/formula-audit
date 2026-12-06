@@ -1,6 +1,6 @@
 {
  "schema": "wordslots/same_name_units/1",
- "status": "PROPOSED. Co-authored, CC0. Values CARRIED from Claude's knowledge. Checked in WO-X11 against NIST SP 811 B.8, NIST Handbook 44 App. C and 21 CFR 101.9: Kimi 53 of the first 55 MATCH (2 truncations, fixed), Indus 41 MATCH 0 MISMATCH 14 [NC], GPT 25 MATCH 0 MISMATCH 30 [NC], Grok 7 MATCH (dispatch/returns/WO-X11 in JinnZ2). Entries added after WO-X11 are not checked yet [NC]. Owner, voice 2026-12-06 13:54: 'Let's have some kind of way of flagging these differences within terminology when the term is stated as the same.'",
+ "status": "PROPOSED. Co-authored, CC0. Values CARRIED from Claude's knowledge. Checked in WO-X11 against NIST SP 811 B.8, NIST Handbook 44 App. C and 21 CFR 101.9: Kimi 53 of the first 55 MATCH (2 truncations, fixed), Indus 41 MATCH 0 MISMATCH 14 [NC], GPT 25 MATCH 0 MISMATCH 30 [NC], Grok 7 MATCH (dispatch/returns/WO-X11 in JinnZ2). Entries added after WO-X11 are not checked yet [NC]. Owner, voice 2026-12-06 13:54: 'Let's have some kind of way of flagging these differences within terminology when the term is stated as the same.' WO-X12 (Grok, Indus, GPT, Kimi): 36 meanings added after WO-X11 checked, all MATCH or NOT_APPLICABLE (Kimi 40/40 incl. scales, Indus 34+2, GPT 35+1 [NC] quintal name, Grok spot-check); entries added after WO-X12 (kt, kiloton, degree sign) are [NC].",
  "rule": "A unit written with one of these names, bare, names several quantities, and the record is DEGRADED until a qualified name is written (one token: short_ton, oz_troy, tbsp_US; 'short ton' and 'short-ton' are read as short_ton). Words of three letters or more match in any case and with a plural s; shorter symbols match exactly as written, because case carries meaning there (T tesla, t tonne). A token that joins a bare name to an unknown qualifier (ton_Cu) is flagged too. Standard symbols are not flagged: t is the tonne (SI, NIST SP 811) and tn the short ton (NIST HB 44); a source that writes t for a short ton misuses the symbol, and that is recorded as a transcription note, not resolved here. The meanings listed are the ones known here, not every one.",
  "names": {
   "ton": {
@@ -709,8 +709,7 @@
     "ct",
     "carat",
     "carats",
-    "karat",
-    "kt"
+    "karat"
    ],
    "meanings": [
     {
@@ -778,13 +777,124 @@
      "qualified": "deg_API",
      "quantity": "density scale (petroleum)",
      "value": null,
-     "unit": "scale"
+     "unit": "scale",
+     "value_state": "NOT_APPLICABLE (a scale or an offset, not a factor; Indus WO-X12)"
     },
     {
      "qualified": "deg_proof",
      "quantity": "alcohol scale",
      "value": null,
-     "unit": "scale"
+     "unit": "scale",
+     "value_state": "NOT_APPLICABLE (a scale or an offset, not a factor; Indus WO-X12)"
+    }
+   ]
+  },
+  "kt_symbol": {
+   "written": [
+    "kt"
+   ],
+   "note": "WO-X12 (Kimi): kt is also knot and kiloton",
+   "meanings": [
+    {
+     "qualified": "karat_fineness",
+     "quantity": "purity (gold, parts in 24)",
+     "value": 0.041667,
+     "unit": "1"
+    },
+    {
+     "qualified": "knot",
+     "quantity": "speed",
+     "value": 0.514444,
+     "unit": "m/s"
+    },
+    {
+     "qualified": "kiloton_TNT",
+     "quantity": "energy",
+     "value": 4184000000000.0,
+     "unit": "J"
+    },
+    {
+     "qualified": "kiloton_mass",
+     "quantity": "mass",
+     "value": 1000000.0,
+     "unit": "kg"
+    }
+   ]
+  },
+  "kiloton": {
+   "written": [
+    "kiloton",
+    "kilotons",
+    "megaton",
+    "megatons"
+   ],
+   "note": "WO-X12 (Kimi): token-in-token; energy (TNT) or mass",
+   "meanings": [
+    {
+     "qualified": "kiloton_TNT",
+     "quantity": "energy",
+     "value": 4184000000000.0,
+     "unit": "J"
+    },
+    {
+     "qualified": "kiloton_mass",
+     "quantity": "mass",
+     "value": 1000000.0,
+     "unit": "kg"
+    },
+    {
+     "qualified": "megaton_TNT",
+     "quantity": "energy",
+     "value": 4184000000000000.0,
+     "unit": "J"
+    },
+    {
+     "qualified": "megaton_mass",
+     "quantity": "mass",
+     "value": 1000000000.0,
+     "unit": "kg"
+    }
+   ]
+  },
+  "degree_sign": {
+   "written": [
+    "°",
+    "°C",
+    "°F"
+   ],
+   "note": "WO-X12 (Indus, Kimi; GPT's reference-zero trap): ° alone is angle or temperature; °C and °F are an absolute temperature or an interval",
+   "meanings": [
+    {
+     "qualified": "deg_angle",
+     "quantity": "angle",
+     "value": 0.0174532925,
+     "unit": "rad"
+    },
+    {
+     "qualified": "temp_C_absolute",
+     "quantity": "temperature (absolute; zero at 273.15 K)",
+     "value": null,
+     "unit": "scale",
+     "value_state": "NOT_APPLICABLE (a scale or an offset, not a factor; Indus WO-X12)"
+    },
+    {
+     "qualified": "deg_C_interval",
+     "quantity": "temperature interval",
+     "value": 1,
+     "unit": "K"
+    },
+    {
+     "qualified": "temp_F_absolute",
+     "quantity": "temperature (absolute; zero at 255.372 K)",
+     "value": null,
+     "unit": "scale",
+     "value_state": "NOT_APPLICABLE (a scale or an offset, not a factor; Indus WO-X12)"
+    },
+    {
+     "qualified": "deg_F_interval",
+     "quantity": "temperature interval",
+     "value": 0.5555556,
+     "unit": "K"
     }
    ]
   }
