@@ -545,5 +545,45 @@ class IdentityFromWOGR11(unittest.TestCase):
         self.assertEqual(check_term(full())["unverified"], [])
 
 
+class BreaksLedger(unittest.TestCase):
+    """physical_base/breaks.json: one entry per named break (Indus, 2026-12-06). Every
+    test it names exists; every commit it names is in this repo's history (when git is
+    available); ids are unique; status is CLOSED or LISTED_UNVERIFIED."""
+
+    LEDGER = json.loads((ROOT / "physical_base" / "breaks.json").read_text(encoding="utf-8"))
+
+    def test_entries_are_well_formed(self):
+        ids = [b["id"] for b in self.LEDGER["breaks"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for b in self.LEDGER["breaks"]:
+            self.assertIn(b["status"], {"CLOSED", "LISTED_UNVERIFIED"}, b["id"])
+            for k in ("round", "found_by", "input", "class", "fixed_at"):
+                self.assertTrue(b.get(k), (b["id"], k))
+
+    def test_named_tests_exist(self):
+        for b in self.LEDGER["breaks"]:
+            if b["test"] is None:
+                continue
+            cls, meth = b["test"].split("::")[1].split(".")
+            self.assertTrue(hasattr(globals()[cls], meth), b["id"])
+
+    def test_named_commits_exist(self):
+        sh = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=ROOT,
+                            capture_output=True, text=True)
+        if sh.returncode != 0:
+            self.skipTest("not a git checkout")
+        if sh.stdout.strip() == "true":
+            # CI checks out with fetch-depth 1: older commits are absent, not wrong
+            self.skipTest("shallow clone: history not present")
+        for b in self.LEDGER["breaks"]:
+            r = subprocess.run(["git", "cat-file", "-e", b["fixed_at"] + "^{commit}"],
+                               cwd=ROOT, capture_output=True)
+            if r.returncode not in (0, 128):
+                self.skipTest("git not usable here")
+            if r.returncode == 128 and b"not a git repository" in r.stderr:
+                self.skipTest("not a git checkout")
+            self.assertEqual(r.returncode, 0, b["id"])
+
+
 if __name__ == "__main__":
     unittest.main()
