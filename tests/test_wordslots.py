@@ -781,10 +781,12 @@ class Incommensurable(unittest.TestCase):
     WO-X10 (Indus, GPT, Grok): this checks the unit as written, not physical commensurability."""
 
     def _more(self, u1, u2, v2="47.975"):
-        x2 = {"text": "Em", "value": v2}
+        x2 = {"text": "Em", "value": v2, "basis": "tonne of copper"}
         if u2 is not None:
             x2["unit"] = u2
-        return claim("more", {"x1": {"text": "Es", "value": "8715", "unit": u1},
+        # basis added 2026-12-06 (basis check): these tests are about units, so both sides
+        # share one basis and the basis check stays out of the way
+        return claim("more", {"x1": {"text": "Es", "value": "8715", "unit": u1, "basis": "tonne of copper"},
                               "x2": x2, "x3": "energy per ton", "x4": "180 times"},
                      evidential="ja'o")
 
@@ -826,8 +828,8 @@ class SameNameUnits(unittest.TestCase):
     """Owner, voice 2026-12-06: flag a unit name that means different things when stated the same."""
 
     def _more(self, u1, u2):
-        return claim("more", {"x1": {"text": "a", "value": "1", "unit": u1},
-                              "x2": {"text": "b", "value": "2", "unit": u2},
+        return claim("more", {"x1": {"text": "a", "value": "1", "unit": u1, "basis": "b"},
+                              "x2": {"text": "b", "value": "2", "unit": u2, "basis": "b"},
                               "x3": "c", "x4": "d"}, evidential="ja'o")
 
     def test_bare_ton_is_degraded(self):
@@ -896,3 +898,49 @@ class SameNameUnitsX11(unittest.TestCase):
                            "x2": {"text": "b", "value": "0.047975", "unit": "MWh/tonne"},
                            "x3": "c", "x4": "d"}, evidential="ja'o")
         self.assertNotEqual(r["verdict"], "VOID")
+
+
+class Basis(unittest.TestCase):
+    """DESIGN 9.1 basis / referent, the build all four families named first (WO-X11 G1).
+    The WO-X9 Z01 shape: one unit string, two referents."""
+
+    def _z01(self, b1="tonne of metal", b2="tonne of ore", conv=None):
+        x1 = {"text": "Es", "value": "8715", "unit": "kWh/tonne"}
+        x2 = {"text": "Em", "value": "47.975", "unit": "kWh/tonne"}
+        if b1:
+            x1["basis"] = b1
+        if b2:
+            x2["basis"] = b2
+        if conv:
+            x2["conversion"] = conv
+        return claim("more", {"x1": x1, "x2": x2, "x3": "energy per tonne", "x4": "180 times"},
+                     evidential="ja'o")
+
+    def test_z01_shape_is_not_a_pass(self):
+        r = self._z01()
+        self.assertEqual((r["verdict"], r["basis"]), ("UNDECIDED", "BASIS_DIFFERS"))
+        self.assertIn("BASIS_DIFFERS", r["located_error"]["rule"])
+
+    def test_no_basis_is_degraded(self):
+        r = self._z01(b1=None, b2=None)
+        self.assertEqual(r["verdict"], "DEGRADED")
+        self.assertEqual({m["name"] for m in r["degraded"]["missing"]}, {"x1 basis", "x2 basis"})
+
+    def test_same_basis_passes(self):
+        r = self._z01(b2="Tonne of metal")
+        self.assertEqual((r["verdict"], r["basis"]), ("PASS", "SAME_BASIS"))
+
+    def test_recorded_conversion_passes_the_basis_check(self):
+        conv = {"value": "0.01", "unit": "tonne/tonne", "from": "tonne of ore",
+                "to": "tonne of metal", "chosen_by": "runner, from the 1% grade"}
+        r = self._z01(conv=conv)
+        self.assertEqual((r["verdict"], r["basis"]), ("PASS", "BASIS_CONVERTED"))
+
+    def test_incomplete_conversion_is_void(self):
+        r = self._z01(conv={"value": "0.01", "unit": "1", "from": "ore", "to": "metal"})
+        self.assertEqual(r["verdict"], "VOID")
+        self.assertIn("chosen_by", r["void_reason"])
+
+    def test_text_only_comparatives_are_not_held_to_basis(self):
+        r = claim("more", {"x1": "a", "x2": "b", "x3": "c", "x4": "d"}, evidential="ja'o")
+        self.assertNotIn("basis", r)
