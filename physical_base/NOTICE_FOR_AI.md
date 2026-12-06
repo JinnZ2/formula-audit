@@ -24,6 +24,10 @@ attacks (Indus, GPT, Grok, 2026-12-05/06) each found a new way to satisfy the fo
 without the substance; each was closed as a class. The last class cannot be closed by
 code: whether the held copy supports the claim. That check is a reader's.
 
+The gate is a linter, not a validator (decided 2026-12-06). More break rounds lower its
+false-PASS rate; they do not turn a PASS into a finding. The ceiling is read depth: a
+record built from abstracts and sections stays at that depth however clean its form.
+
 "A money term with no record may not carry load" is a rule for agents, not a
 gate the code enforces. `scan.py` finds candidate terms and drafts VOID records;
 nothing blocks a load-bearing use that skips it.

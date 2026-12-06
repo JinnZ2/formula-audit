@@ -4,6 +4,13 @@ Status: PROPOSED. Passes its own tests within tested scope. Not established:
 that the nine questions are the complete set, that a PASS here makes a claim
 true, or that the frame list catches every way money gets assumed.
 
+THIS IS A LINTER, NOT A VALIDATOR (decided 2026-12-06, after Indus's notes on WO-I16).
+Seven break rounds got through the same way: any check that tests the form of a value
+is satisfied by a content-free value of the right form (whitespace, zero-width, "0",
+"ab", a file that mentions a URL). Tightening form narrows the gap; it never closes it.
+A PASS says the record is complete enough to audit. Whether it is answerable to the
+world is decided by a reader with the source at full depth, never by this file.
+
 What it checks
 --------------
 A money term (a price, cost, budget, "it costs X", "funding") is treated as an
