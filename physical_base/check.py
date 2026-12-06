@@ -116,8 +116,10 @@ def _no_text(v):
     """A prose answer (who, where, how, what was tried) needs words, not a token.
     Fewer than two letters = not an answer (Indus WO-I15, N2b: "0" passed).
     Numeric slots (rate, range) are not held to this; they use _blank."""
-    return _blank(v) or (isinstance(v, str)
-                         and sum(unicodedata.category(c)[0] == "L" for c in v) < 2)
+    if not isinstance(v, str):
+        # GPT WO-GR10: false / numbers / objects in a prose slot escaped the letter count
+        return True
+    return _blank(v) or sum(unicodedata.category(c)[0] == "L" for c in v) < 2
 
 
 INSTRUMENT_DIRS = ("physical_base/", "tests/")
@@ -255,8 +257,11 @@ def check_term(t):
         void.append(f"Q4 spread missing {m} (one number standing for many)")
     regs = (q.get("Q4_spread") or {}).get("regimes") if isinstance(q.get("Q4_spread"), dict) else None
     if regs is not None:
-        if not isinstance(regs, list) or not all(isinstance(x, dict) for x in regs):
-            void.append("Q4 regimes must be a list of regime objects, one per date/place")
+        if not isinstance(regs, list) or len(regs) < 2 \
+                or not all(isinstance(x, dict) for x in regs):
+            # GPT WO-GR10: [] passed (all() is vacuously true); a comparison needs >= 2 points
+            void.append("Q4 regimes must be a list of at least two regime objects, one per "
+                        "date/place compared")
         else:
             changed = [k for k in REGIME if len({str(x.get(k)).strip() for x in regs}) > 1]
             undeclared = sorted({g for x in regs for g in _regime_gaps(x)})
@@ -294,8 +299,9 @@ def check_term(t):
     elif not d["chain"] and _no_text(d.get("none_found_how")):
         void.append("Q6 empty chain without none_found_how")
 
-    if _no_text(q.get("Q7_interest")) if not isinstance(q.get("Q7_interest"), (list, dict)) \
-            else not q.get("Q7_interest"):
+    q7 = q.get("Q7_interest")
+    if (_no_text(q7) if not isinstance(q7, list)
+            else (not q7 or any(_no_text(x) for x in q7))):
         void.append("Q7 who gains if unexamined: not declared")
 
     r = q.get("Q8_reexpression")

@@ -410,5 +410,34 @@ class RegimeRule(unittest.TestCase):
         self.assertFalse(any("regime" in x for x in r["void"]))
 
 
+class TypesFromWOGR10(unittest.TestCase):
+    """GPT-6.2 WO-GR10 (2026-12-05): a boolean in a prose slot passed; regimes [] passed."""
+
+    def test_non_string_prose_is_void(self):
+        for v in (False, True, 0, 3.5, [], {}, ["x"], {"a": "b"}):
+            t = full()
+            t["questions"]["Q8_reexpression"]["claim_in_physical_units"] = v
+            t["questions"]["Q9_without_money"] = v
+            r = check_term(t)
+            self.assertEqual(r["verdict"], "VOID", repr(v))
+
+    def test_q7_list_needs_words_in_every_item(self):
+        for v in ([], ["0"], ["owners", " "], [False]):
+            t = full()
+            t["questions"]["Q7_interest"] = v
+            self.assertEqual(check_term(t)["verdict"], "VOID", repr(v))
+        t = full()
+        t["questions"]["Q7_interest"] = ["shop owner", "steel supplier"]
+        self.assertEqual(check_term(t)["verdict"], "PASS")
+
+    def test_regimes_need_at_least_two_points(self):
+        base = full()["questions"]["Q2_conversion"]["regime"]
+        for regs in ([], [dict(base)]):
+            t = full()
+            t["questions"]["Q4_spread"]["regimes"] = regs
+            r = check_term(t)
+            self.assertTrue(any("at least two regime objects" in x for x in r["void"]), regs)
+
+
 if __name__ == "__main__":
     unittest.main()
