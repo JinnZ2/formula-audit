@@ -1,0 +1,792 @@
+{
+ "schema": "wordslots/same_name_units/1",
+ "status": "PROPOSED. Co-authored, CC0. Values CARRIED from Claude's knowledge. Checked in WO-X11 against NIST SP 811 B.8, NIST Handbook 44 App. C and 21 CFR 101.9: Kimi 53 of the first 55 MATCH (2 truncations, fixed), Indus 41 MATCH 0 MISMATCH 14 [NC], GPT 25 MATCH 0 MISMATCH 30 [NC], Grok 7 MATCH (dispatch/returns/WO-X11 in JinnZ2). Entries added after WO-X11 are not checked yet [NC]. Owner, voice 2026-12-06 13:54: 'Let's have some kind of way of flagging these differences within terminology when the term is stated as the same.'",
+ "rule": "A unit written with one of these names, bare, names several quantities, and the record is DEGRADED until a qualified name is written (one token: short_ton, oz_troy, tbsp_US; 'short ton' and 'short-ton' are read as short_ton). Words of three letters or more match in any case and with a plural s; shorter symbols match exactly as written, because case carries meaning there (T tesla, t tonne). A token that joins a bare name to an unknown qualifier (ton_Cu) is flagged too. Standard symbols are not flagged: t is the tonne (SI, NIST SP 811) and tn the short ton (NIST HB 44); a source that writes t for a short ton misuses the symbol, and that is recorded as a transcription note, not resolved here. The meanings listed are the ones known here, not every one.",
+ "names": {
+  "ton": {
+   "written": [
+    "ton",
+    "tons"
+   ],
+   "meanings": [
+    {
+     "qualified": "short_ton",
+     "quantity": "mass",
+     "value": 907.18474,
+     "unit": "kg"
+    },
+    {
+     "qualified": "long_ton",
+     "quantity": "mass",
+     "value": 1016.0469088,
+     "unit": "kg"
+    },
+    {
+     "qualified": "tonne",
+     "quantity": "mass",
+     "value": 1000,
+     "unit": "kg"
+    },
+    {
+     "qualified": "assay_ton_short",
+     "quantity": "mass (assay; mining)",
+     "value": 29.16667,
+     "unit": "g"
+    },
+    {
+     "qualified": "register_ton",
+     "quantity": "volume (shipping)",
+     "value": 2.8316846592,
+     "unit": "m^3"
+    },
+    {
+     "qualified": "ton_refrigeration",
+     "quantity": "power (cooling rate)",
+     "value": 3516.853,
+     "unit": "W"
+    },
+    {
+     "qualified": "ton_TNT",
+     "quantity": "energy",
+     "value": 4184000000.0,
+     "unit": "J"
+    },
+    {
+     "qualified": "ton_measurement",
+     "quantity": "volume (shipping, 40 ft^3)",
+     "value": 1.13267,
+     "unit": "m^3"
+    },
+    {
+     "qualified": "ton_displacement",
+     "quantity": "volume (ships, 35 ft^3 seawater)",
+     "value": 0.99109,
+     "unit": "m^3"
+    },
+    {
+     "qualified": "ton_force_short",
+     "quantity": "force (2000 lbf)",
+     "value": 8896.443,
+     "unit": "N"
+    }
+   ]
+  },
+  "ounce": {
+   "written": [
+    "oz",
+    "ounce",
+    "ounces",
+    "OZ"
+   ],
+   "meanings": [
+    {
+     "qualified": "oz_avoirdupois",
+     "quantity": "mass",
+     "value": 28.349523125,
+     "unit": "g"
+    },
+    {
+     "qualified": "oz_troy",
+     "quantity": "mass (precious metals)",
+     "value": 31.1034768,
+     "unit": "g"
+    },
+    {
+     "qualified": "oz_US_label_mass",
+     "quantity": "mass (21 CFR 101.9 labeling)",
+     "value": 28,
+     "unit": "g"
+    }
+   ]
+  },
+  "fluid_ounce": {
+   "written": [
+    "fl_oz",
+    "floz",
+    "fl.oz",
+    "fl oz",
+    "fl. oz"
+   ],
+   "meanings": [
+    {
+     "qualified": "floz_US",
+     "quantity": "volume",
+     "value": 29.5735295625,
+     "unit": "mL"
+    },
+    {
+     "qualified": "floz_imperial",
+     "quantity": "volume",
+     "value": 28.4130625,
+     "unit": "mL"
+    },
+    {
+     "qualified": "floz_US_label",
+     "quantity": "volume (US nutrition labeling, rounded)",
+     "value": 30,
+     "unit": "mL"
+    }
+   ]
+  },
+  "pound": {
+   "written": [
+    "lb",
+    "lbs",
+    "pound",
+    "pounds"
+   ],
+   "meanings": [
+    {
+     "qualified": "lb_avoirdupois",
+     "quantity": "mass",
+     "value": 453.59237,
+     "unit": "g"
+    },
+    {
+     "qualified": "lb_troy",
+     "quantity": "mass",
+     "value": 373.2417216,
+     "unit": "g"
+    }
+   ]
+  },
+  "tablespoon": {
+   "written": [
+    "tbsp",
+    "Tbsp",
+    "TBSP",
+    "tablespoon",
+    "tablespoons"
+   ],
+   "note": "T is also the SI symbol for tesla",
+   "meanings": [
+    {
+     "qualified": "tbsp_US",
+     "quantity": "volume",
+     "value": 14.78676478125,
+     "unit": "mL"
+    },
+    {
+     "qualified": "tbsp_US_label",
+     "quantity": "volume (US nutrition labeling)",
+     "value": 15,
+     "unit": "mL"
+    },
+    {
+     "qualified": "tbsp_metric",
+     "quantity": "volume",
+     "value": 15,
+     "unit": "mL"
+    },
+    {
+     "qualified": "tbsp_AU",
+     "quantity": "volume",
+     "value": 20,
+     "unit": "mL"
+    }
+   ]
+  },
+  "teaspoon": {
+   "written": [
+    "tsp",
+    "Tsp",
+    "TSP",
+    "teaspoon",
+    "teaspoons"
+   ],
+   "meanings": [
+    {
+     "qualified": "tsp_US",
+     "quantity": "volume",
+     "value": 4.92892159375,
+     "unit": "mL"
+    },
+    {
+     "qualified": "tsp_US_label",
+     "quantity": "volume (US nutrition labeling)",
+     "value": 5,
+     "unit": "mL"
+    },
+    {
+     "qualified": "tsp_metric",
+     "quantity": "volume",
+     "value": 5,
+     "unit": "mL"
+    }
+   ]
+  },
+  "cup": {
+   "written": [
+    "cup",
+    "cups"
+   ],
+   "meanings": [
+    {
+     "qualified": "cup_US",
+     "quantity": "volume",
+     "value": 236.5882365,
+     "unit": "mL"
+    },
+    {
+     "qualified": "cup_US_label",
+     "quantity": "volume (US nutrition labeling)",
+     "value": 240,
+     "unit": "mL"
+    },
+    {
+     "qualified": "cup_metric",
+     "quantity": "volume",
+     "value": 250,
+     "unit": "mL"
+    },
+    {
+     "qualified": "cup_imperial",
+     "quantity": "volume",
+     "value": 284.130625,
+     "unit": "mL"
+    },
+    {
+     "qualified": "cup_JP",
+     "quantity": "volume",
+     "value": 200,
+     "unit": "mL"
+    }
+   ]
+  },
+  "pint": {
+   "written": [
+    "pt",
+    "pint",
+    "pints"
+   ],
+   "meanings": [
+    {
+     "qualified": "pint_US_liquid",
+     "quantity": "volume",
+     "value": 473.176473,
+     "unit": "mL"
+    },
+    {
+     "qualified": "pint_US_dry",
+     "quantity": "volume",
+     "value": 550.6104713575,
+     "unit": "mL"
+    },
+    {
+     "qualified": "pint_imperial",
+     "quantity": "volume",
+     "value": 568.26125,
+     "unit": "mL"
+    }
+   ]
+  },
+  "quart": {
+   "written": [
+    "qt",
+    "quart",
+    "quarts"
+   ],
+   "meanings": [
+    {
+     "qualified": "quart_US_liquid",
+     "quantity": "volume",
+     "value": 946.352946,
+     "unit": "mL"
+    },
+    {
+     "qualified": "quart_US_dry",
+     "quantity": "volume",
+     "value": 1101.220942715,
+     "unit": "mL"
+    },
+    {
+     "qualified": "quart_imperial",
+     "quantity": "volume",
+     "value": 1136.5225,
+     "unit": "mL"
+    }
+   ]
+  },
+  "gallon": {
+   "written": [
+    "gal",
+    "gallon",
+    "gallons"
+   ],
+   "meanings": [
+    {
+     "qualified": "gal_US",
+     "quantity": "volume",
+     "value": 3.785411784,
+     "unit": "L"
+    },
+    {
+     "qualified": "gal_US_dry",
+     "quantity": "volume",
+     "value": 4.40488377086,
+     "unit": "L"
+    },
+    {
+     "qualified": "gal_imperial",
+     "quantity": "volume",
+     "value": 4.54609,
+     "unit": "L"
+    }
+   ]
+  },
+  "barrel": {
+   "written": [
+    "bbl",
+    "barrel",
+    "barrels"
+   ],
+   "meanings": [
+    {
+     "qualified": "bbl_oil",
+     "quantity": "volume (42 US gal)",
+     "value": 158.987294928,
+     "unit": "L"
+    },
+    {
+     "qualified": "bbl_US_fluid",
+     "quantity": "volume (31.5 US gal)",
+     "value": 119.240471196,
+     "unit": "L"
+    },
+    {
+     "qualified": "bbl_US_beer",
+     "quantity": "volume (31 US gal)",
+     "value": 117.347765304,
+     "unit": "L"
+    }
+   ]
+  },
+  "hundredweight": {
+   "written": [
+    "cwt",
+    "hundredweight"
+   ],
+   "meanings": [
+    {
+     "qualified": "cwt_short",
+     "quantity": "mass (100 lb)",
+     "value": 45.359237,
+     "unit": "kg"
+    },
+    {
+     "qualified": "cwt_long",
+     "quantity": "mass (112 lb)",
+     "value": 50.80234544,
+     "unit": "kg"
+    }
+   ]
+  },
+  "mile": {
+   "written": [
+    "mile",
+    "miles"
+   ],
+   "meanings": [
+    {
+     "qualified": "mile_statute",
+     "quantity": "length",
+     "value": 1609.344,
+     "unit": "m"
+    },
+    {
+     "qualified": "mile_nautical",
+     "quantity": "length",
+     "value": 1852,
+     "unit": "m"
+    },
+    {
+     "qualified": "mile_US_survey",
+     "quantity": "length",
+     "value": 1609.347218694,
+     "unit": "m"
+    }
+   ]
+  },
+  "calorie": {
+   "written": [
+    "cal",
+    "Cal",
+    "calorie",
+    "calories",
+    "Calorie",
+    "Calories"
+   ],
+   "note": "food 'Calorie' is the kilocalorie; capitalisation is not reliable",
+   "meanings": [
+    {
+     "qualified": "cal_th",
+     "quantity": "energy",
+     "value": 4.184,
+     "unit": "J"
+    },
+    {
+     "qualified": "cal_IT",
+     "quantity": "energy",
+     "value": 4.1868,
+     "unit": "J"
+    },
+    {
+     "qualified": "kcal_food",
+     "quantity": "energy",
+     "value": 4184,
+     "unit": "J"
+    },
+    {
+     "qualified": "cal_15C",
+     "quantity": "energy",
+     "value": 4.1858,
+     "unit": "J"
+    },
+    {
+     "qualified": "cal_20C",
+     "quantity": "energy",
+     "value": 4.1819,
+     "unit": "J"
+    },
+    {
+     "qualified": "cal_mean",
+     "quantity": "energy",
+     "value": 4.19002,
+     "unit": "J"
+    }
+   ]
+  },
+  "btu": {
+   "written": [
+    "Btu",
+    "BTU",
+    "btu"
+   ],
+   "meanings": [
+    {
+     "qualified": "Btu_IT",
+     "quantity": "energy",
+     "value": 1055.05585262,
+     "unit": "J"
+    },
+    {
+     "qualified": "Btu_th",
+     "quantity": "energy",
+     "value": 1054.35,
+     "unit": "J"
+    },
+    {
+     "qualified": "Btu_mean",
+     "quantity": "energy",
+     "value": 1055.87,
+     "unit": "J"
+    },
+    {
+     "qualified": "Btu_39F",
+     "quantity": "energy",
+     "value": 1059.67,
+     "unit": "J"
+    },
+    {
+     "qualified": "Btu_59F",
+     "quantity": "energy",
+     "value": 1054.8,
+     "unit": "J"
+    },
+    {
+     "qualified": "Btu_60F",
+     "quantity": "energy",
+     "value": 1054.68,
+     "unit": "J"
+    }
+   ]
+  },
+  "horsepower": {
+   "written": [
+    "hp",
+    "HP",
+    "horsepower"
+   ],
+   "meanings": [
+    {
+     "qualified": "hp_mechanical",
+     "quantity": "power",
+     "value": 745.69987158227,
+     "unit": "W"
+    },
+    {
+     "qualified": "hp_metric",
+     "quantity": "power",
+     "value": 735.49875,
+     "unit": "W"
+    },
+    {
+     "qualified": "hp_electric",
+     "quantity": "power",
+     "value": 746,
+     "unit": "W"
+    },
+    {
+     "qualified": "hp_boiler",
+     "quantity": "power",
+     "value": 9809.5,
+     "unit": "W"
+    },
+    {
+     "qualified": "hp_water",
+     "quantity": "power",
+     "value": 746.043,
+     "unit": "W"
+    },
+    {
+     "qualified": "hp_UK",
+     "quantity": "power",
+     "value": 745.7,
+     "unit": "W"
+    }
+   ]
+  },
+  "mile_symbol": {
+   "written": [
+    "mi"
+   ],
+   "note": "the nautical mile's symbol is nmi (Indus)",
+   "meanings": [
+    {
+     "qualified": "mile_statute",
+     "quantity": "length",
+     "value": 1609.344,
+     "unit": "m"
+    },
+    {
+     "qualified": "mile_US_survey",
+     "quantity": "length (deprecated for new work since 2023)",
+     "value": 1609.347218694,
+     "unit": "m"
+    }
+   ]
+  },
+  "T_symbol": {
+   "written": [
+    "T"
+   ],
+   "note": "T is the SI tesla; in cooking it is the tablespoon (GPT, Indus)",
+   "meanings": [
+    {
+     "qualified": "tesla",
+     "quantity": "magnetic flux density",
+     "value": 1,
+     "unit": "T"
+    },
+    {
+     "qualified": "tbsp_US",
+     "quantity": "volume",
+     "value": 14.78676478125,
+     "unit": "mL"
+    },
+    {
+     "qualified": "tbsp_metric",
+     "quantity": "volume",
+     "value": 15,
+     "unit": "mL"
+    }
+   ]
+  },
+  "foot": {
+   "written": [
+    "ft",
+    "foot",
+    "feet"
+   ],
+   "note": "current US definition is the international foot; the survey foot is historical (GPT)",
+   "meanings": [
+    {
+     "qualified": "ft_international",
+     "quantity": "length",
+     "value": 0.3048,
+     "unit": "m"
+    },
+    {
+     "qualified": "ft_US_survey",
+     "quantity": "length (historical)",
+     "value": 0.3048006096,
+     "unit": "m"
+    }
+   ]
+  },
+  "dram": {
+   "written": [
+    "dr",
+    "dram",
+    "drams"
+   ],
+   "meanings": [
+    {
+     "qualified": "dram_avoirdupois",
+     "quantity": "mass",
+     "value": 1.7718451953125,
+     "unit": "g"
+    },
+    {
+     "qualified": "dram_apothecaries",
+     "quantity": "mass",
+     "value": 3.8879346,
+     "unit": "g"
+    },
+    {
+     "qualified": "dram_fluid_US",
+     "quantity": "volume",
+     "value": 3.696691,
+     "unit": "mL"
+    }
+   ]
+  },
+  "bushel": {
+   "written": [
+    "bu",
+    "bushel",
+    "bushels"
+   ],
+   "meanings": [
+    {
+     "qualified": "bushel_US",
+     "quantity": "volume",
+     "value": 35.23907,
+     "unit": "L"
+    },
+    {
+     "qualified": "bushel_imperial",
+     "quantity": "volume",
+     "value": 36.36872,
+     "unit": "L"
+    }
+   ]
+  },
+  "peck": {
+   "written": [
+    "pk",
+    "peck",
+    "pecks"
+   ],
+   "meanings": [
+    {
+     "qualified": "peck_US",
+     "quantity": "volume",
+     "value": 8.809768,
+     "unit": "L"
+    },
+    {
+     "qualified": "peck_imperial",
+     "quantity": "volume",
+     "value": 9.09218,
+     "unit": "L"
+    }
+   ]
+  },
+  "gill": {
+   "written": [
+    "gi",
+    "gill",
+    "gills"
+   ],
+   "meanings": [
+    {
+     "qualified": "gill_US",
+     "quantity": "volume",
+     "value": 118.2941,
+     "unit": "mL"
+    },
+    {
+     "qualified": "gill_imperial",
+     "quantity": "volume",
+     "value": 142.0653,
+     "unit": "mL"
+    }
+   ]
+  },
+  "carat": {
+   "written": [
+    "ct",
+    "carat",
+    "carats",
+    "karat",
+    "kt"
+   ],
+   "meanings": [
+    {
+     "qualified": "carat_metric",
+     "quantity": "mass (gems)",
+     "value": 200,
+     "unit": "mg"
+    },
+    {
+     "qualified": "karat_fineness",
+     "quantity": "purity (gold, parts in 24)",
+     "value": 0.041667,
+     "unit": "1"
+    }
+   ]
+  },
+  "quintal": {
+   "written": [
+    "q",
+    "quintal",
+    "quintals"
+   ],
+   "meanings": [
+    {
+     "qualified": "quintal_metric",
+     "quantity": "mass",
+     "value": 100,
+     "unit": "kg"
+    },
+    {
+     "qualified": "quintal_US",
+     "quantity": "mass (= short hundredweight)",
+     "value": 45.359237,
+     "unit": "kg"
+    }
+   ]
+  },
+  "degree": {
+   "written": [
+    "deg",
+    "degree",
+    "degrees"
+   ],
+   "note": "several are scales, not conversion factors",
+   "meanings": [
+    {
+     "qualified": "deg_angle",
+     "quantity": "angle",
+     "value": 0.0174532925,
+     "unit": "rad"
+    },
+    {
+     "qualified": "deg_C_interval",
+     "quantity": "temperature interval",
+     "value": 1,
+     "unit": "K"
+    },
+    {
+     "qualified": "deg_F_interval",
+     "quantity": "temperature interval",
+     "value": 0.5555556,
+     "unit": "K"
+    },
+    {
+     "qualified": "deg_API",
+     "quantity": "density scale (petroleum)",
+     "value": null,
+     "unit": "scale"
+    },
+    {
+     "qualified": "deg_proof",
+     "quantity": "alcohol scale",
+     "value": null,
+     "unit": "scale"
+    }
+   ]
+  }
+ }
+}

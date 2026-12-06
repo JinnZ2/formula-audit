@@ -52,6 +52,8 @@ def main(argv):
                 # Indus WO-X10 B2: a FAIL without a range printed no reason
                 e = r["located_error"]
                 line += f" | slot {e['slot']}: {e['rule']}"
+            if r.get("units_as_written") == "UNITS_NOT_GIVEN":
+                line += " | units not given: the unit check did not run"   # Indus, WO-X11 B
             for g in r["ranges"]:
                 line += f" | {g['slot']} {g['range']}: {g['state']}"
             line += (f" | verdict status {r['status']} | claim: {r['evidential'] or 'null'}"

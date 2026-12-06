@@ -659,21 +659,21 @@ class TestV1(unittest.TestCase):
         self.assertNotEqual(r["verdict"], "VOID")
         r = claim("warm", whole, reading="PHYSICAL", magnitude={"value": "12345678", "unit": "K"})
         self.assertEqual(r["verdict"], "VOID")                     # 12345678 into S9(7)
-        self.assertIn("would truncate: magnitude 12345678 is beyond S9(7)V9(4)",
+        self.assertIn("would truncate: magnitude 12345678 is beyond S9(7)V9(9)",
                       r["void_reason"])
         r = claim("warm", whole, reading="PHYSICAL", magnitude={"value": "-12345678"})
         self.assertEqual(r["verdict"], "VOID")
-        r = claim("warm", whole, reading="PHYSICAL", magnitude={"value": "1.23456", "unit": "K"})
-        self.assertIn("more than 4 decimal places", r["void_reason"])
-        r = claim("warm", whole, reading="PHYSICAL", magnitude={"value": "1.2345", "unit": "K"})
+        r = claim("warm", whole, reading="PHYSICAL", magnitude={"value": "1.2345678901", "unit": "K"})
+        self.assertIn("more than 9 decimal places", r["void_reason"])
+        r = claim("warm", whole, reading="PHYSICAL", magnitude={"value": "0.047975", "unit": "K"})
         self.assertNotEqual(r["verdict"], "VOID")
         for field, n in (("source_id", 40), ("speaker", 40), ("source_path", 80)):
             self.assertEqual(claim("safe", FULL, **{field: "a" * n})["verdict"], "PASS")
             r = claim("safe", FULL, **{field: "a" * (n + 1)})
             self.assertIn("would truncate", r["void_reason"], field)
         r = claim("warm", whole, reading="PHYSICAL",
-                  magnitude={"value": "1", "unit": "kilometres-per-hour"})
-        self.assertIn("X(12)", r["void_reason"])
+                  magnitude={"value": "1", "unit": "kilometres-per-hour-per-hour"})
+        self.assertIn("X(24)", r["void_reason"])
         self.assertIn("would truncate", check_claim({"word": "w" * 21}, WORDS)["void_reason"])
 
 
@@ -794,21 +794,21 @@ class Incommensurable(unittest.TestCase):
         self.assertIn("UNITS_NOT_ONE", r["located_error"]["rule"])
 
     def test_same_units_pass(self):
-        r = self._more("kWh/t", "kWh/t")
+        r = self._more("kWh/tonne", "kWh/tonne")
         self.assertEqual((r["verdict"], r["units_as_written"]), ("PASS", "SAME_UNIT"))
 
     def test_spaces_do_not_count(self):
-        self.assertEqual(self._more("kWh/t", "kWh / t")["units_as_written"], "SAME_UNIT")
+        self.assertEqual(self._more("kWh/tonne", "kWh / tonne")["units_as_written"], "SAME_UNIT")
 
     def test_convertible_still_fails_as_written(self):
         # Indus WO-X10 B2-3: MWh against kWh converts; the record must still use one unit
-        r = self._more("MWh/t", "kWh/t")
+        r = self._more("MWh/tonne", "kWh/tonne")
         self.assertEqual(r["verdict"], "FAIL")
         self.assertIn("not physical commensurability", r["located_error"]["rule"])
 
     def test_unit_on_one_side_is_degraded(self):
         # Indus WO-X10 B3, GPT B2-4, Grok B2: a unit left off one side PASSED
-        r = self._more("kWh/t", None)
+        r = self._more("kWh/tonne", None)
         self.assertEqual((r["verdict"], r["units_as_written"]), ("DEGRADED", "UNIT_MISSING"))
         self.assertIn("x2 unit", [m["name"] for m in r["degraded"]["missing"]])
 
@@ -820,3 +820,79 @@ class Incommensurable(unittest.TestCase):
     def test_no_units_no_values_not_checked(self):
         r = claim("more", {"x1": "a", "x2": "b", "x3": "c", "x4": "d"}, evidential="ja'o")
         self.assertEqual(r["units_as_written"], "UNITS_NOT_GIVEN")
+
+
+class SameNameUnits(unittest.TestCase):
+    """Owner, voice 2026-12-06: flag a unit name that means different things when stated the same."""
+
+    def _more(self, u1, u2):
+        return claim("more", {"x1": {"text": "a", "value": "1", "unit": u1},
+                              "x2": {"text": "b", "value": "2", "unit": u2},
+                              "x3": "c", "x4": "d"}, evidential="ja'o")
+
+    def test_bare_ton_is_degraded(self):
+        r = self._more("kWh/ton", "kWh/ton")
+        self.assertEqual(r["verdict"], "DEGRADED")
+        self.assertIn("short_ton", r["same_name_units"][0]["meanings"])
+
+    def test_t_is_the_tonne(self):
+        # first wording asserted DEGRADED; WO-X11 (Indus, GPT, Kimi): SI and NIST SP 811 give t to
+        # the tonne, so flagging it was a false flag
+        self.assertEqual(self._more("kWh/t", "kWh/t")["verdict"], "PASS")
+
+    def test_qualified_passes(self):
+        self.assertEqual(self._more("kWh/short_ton", "kWh/short_ton")["verdict"], "PASS")
+
+    def test_kitchen_units(self):
+        for u in ("tbsp", "tsp", "cup", "oz", "fl_oz", "gal"):
+            self.assertEqual(self._more(u, u)["verdict"], "DEGRADED", u)
+        self.assertEqual(self._more("tbsp_metric", "tbsp_metric")["verdict"], "PASS")
+
+    def test_table_meanings_carry_values(self):
+        from wordslots.check import SAME_NAME
+        for name, v in SAME_NAME["names"].items():
+            self.assertGreaterEqual(len(v["meanings"]), 2, name)
+            for m in v["meanings"]:
+                self.assertTrue(m["qualified"] and m["quantity"] and m["unit"], name)
+
+
+class SameNameUnitsX11(unittest.TestCase):
+    """WO-X11 (Kimi, Indus, GPT, Grok): case, plural, magnitude, compound and false-flag findings."""
+
+    def _units(self, u):
+        from wordslots.check import same_name_units
+        return [h["name"] for h in same_name_units(u)]
+
+    def test_case_and_plural_variants_are_caught(self):
+        for u in ("TON", "TONS", "Gallon", "gals", "ozs", "OZ", "bbls", "Horsepower", "TBSP", "Tsp"):
+            self.assertTrue(self._units(u), u)
+
+    def test_standard_symbols_are_not_flagged(self):
+        for u in ("kWh/t", "t", "tn", "tonne", "nmi", "kWh/tonne"):
+            self.assertEqual(self._units(u), [], u)
+
+    def test_qualified_with_space_or_hyphen(self):
+        for u in ("short ton", "short-ton", "kWh/short ton", "US gal", "troy oz"):
+            self.assertEqual(self._units(u), [], u)
+
+    def test_unknown_compound_is_flagged(self):
+        self.assertEqual(self._units("kWh/ton_Cu"), ["ton"])
+
+    def test_fl_oz_is_fluid_only(self):
+        self.assertEqual(self._units("fl oz"), ["fluid_ounce"])
+        self.assertEqual(self._units("fl. oz"), ["fluid_ounce"])
+
+    def test_T_lists_tesla(self):
+        from wordslots.check import same_name_units
+        self.assertIn("tesla", same_name_units("T")[0]["meanings"])
+
+    def test_magnitude_unit_is_scanned(self):
+        r = claim("warm", {"x1": "the bar", "x2": "the room"}, reading="PHYSICAL",
+                  magnitude={"value": "180", "unit": "ton"})
+        self.assertIn("magnitude unit", [m["name"] for m in r.get("degraded", {}).get("missing", [])])
+
+    def test_conversion_fits_the_picture(self):
+        r = claim("more", {"x1": {"text": "a", "value": "8.715", "unit": "MWh/tonne"},
+                           "x2": {"text": "b", "value": "0.047975", "unit": "MWh/tonne"},
+                           "x3": "c", "x4": "d"}, evidential="ja'o")
+        self.assertNotEqual(r["verdict"], "VOID")
