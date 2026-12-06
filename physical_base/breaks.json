@@ -1,0 +1,176 @@
+{
+ "schema": "formula-audit/physical_base/breaks/1",
+ "note": "One entry per named break of the physical_base gate, with the commit that answered it and the test that pins it. Co-authored, CC0. Counting rule: one per entry here. CLOSED = the input now gets VOID or FAIL. LISTED_UNVERIFIED = the input still PASSes; the gap is printed on every record (code cannot authenticate a held copy). Returns are filed in JinnZ2 dispatch/returns. Asked for by Indus (2026-12-06): an order that says 'retry all N breaks' needs a list to point at.",
+ "breaks": [
+  {
+   "id": "B01",
+   "round": "WO-I14",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "answers made of spaces",
+   "class": "blank answer",
+   "fixed_at": "d99cbd4",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::BypassesFromWOI14.test_f1_whitespace_answers_are_missing"
+  },
+  {
+   "id": "B02",
+   "round": "WO-I14",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "a frame claim cleared by a Q8 about something else",
+   "class": "frame not tested",
+   "fixed_at": "d99cbd4",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::BypassesFromWOI14.test_d2_frame_with_unrelated_q8_stays_unresolved"
+  },
+  {
+   "id": "B03",
+   "round": "WO-I14",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "invented source strings with no locator",
+   "class": "unheld source",
+   "fixed_at": "d99cbd4",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::BypassesFromWOI14.test_e1_asserted_pass_without_locators_is_void"
+  },
+  {
+   "id": "B04",
+   "round": "WO-I14",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "unit \"INR/kg\" read as VOID, not FAIL",
+   "class": "money unit not recognised",
+   "fixed_at": "d99cbd4",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::BypassesFromWOI14.test_compound_and_symbol_currencies_fail"
+  },
+  {
+   "id": "B05",
+   "round": "WO-I14",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "the notice said the gate enforced more than the code did",
+   "class": "documentation overclaim",
+   "fixed_at": "d99cbd4",
+   "status": "CLOSED",
+   "test": null
+  },
+  {
+   "id": "B06",
+   "round": "WO-GR7",
+   "found_by": "GPT-6.2 (self-reported)",
+   "input": "Q6 given as []",
+   "class": "wrong slot type",
+   "fixed_at": "46d9b20",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::BreaksFromWOGR7.test_bare_list_q6_is_void"
+  },
+  {
+   "id": "B07",
+   "round": "WO-GR7",
+   "found_by": "GPT-6.2 (self-reported)",
+   "input": "file names that do not exist in the repo",
+   "class": "unheld source",
+   "fixed_at": "46d9b20",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::BreaksFromWOGR7.test_invented_repo_paths_are_void"
+  },
+  {
+   "id": "B08",
+   "round": "WO-GR8",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "a URL at example.invalid with no copy",
+   "class": "unheld source",
+   "fixed_at": "5e0e059",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::ClassesFromWOGR8.test_n1_url_without_held_copy_is_void"
+  },
+  {
+   "id": "B09",
+   "round": "WO-GR8",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "answers made of zero-width characters",
+   "class": "blank answer",
+   "fixed_at": "5e0e059",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::ClassesFromWOGR8.test_n2_zero_width_and_punctuation_are_blank"
+  },
+  {
+   "id": "B10",
+   "round": "WO-GR8",
+   "found_by": "Grok (xAI)",
+   "input": "Q6 chain given as None, or as a string",
+   "class": "wrong slot type",
+   "fixed_at": "343b518",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::ShapesFromGrokWOGR8.test_q6_chain_must_be_a_list_of_text"
+  },
+  {
+   "id": "B11",
+   "round": "WO-I15",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "a held copy that does not mention its URL",
+   "class": "copy not tied to source",
+   "fixed_at": "63be4fd",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::RelationsFromWOI15.test_n1b_held_copy_must_contain_its_url"
+  },
+  {
+   "id": "B12",
+   "round": "WO-I15",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "\"0\" as a prose answer",
+   "class": "blank answer",
+   "fixed_at": "63be4fd",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::RelationsFromWOI15.test_n2b_digit_answers_are_not_prose"
+  },
+  {
+   "id": "B13",
+   "round": "WO-GR10",
+   "found_by": "GPT-6.2 (self-reported)",
+   "input": "boolean false as a prose answer",
+   "class": "wrong slot type",
+   "fixed_at": "1d0ac11",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::TypesFromWOGR10.test_non_string_prose_is_void"
+  },
+  {
+   "id": "B14",
+   "round": "WO-GR10",
+   "found_by": "GPT-6.2 (self-reported)",
+   "input": "regimes: []",
+   "class": "wrong slot type",
+   "fixed_at": "1d0ac11",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::TypesFromWOGR10.test_regimes_need_at_least_two_points"
+  },
+  {
+   "id": "B15",
+   "round": "WO-I16",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "every regime slot filled with \"ab\"",
+   "class": "value not in source",
+   "fixed_at": "f2d6e27",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::ContentFromWOI16.test_n1_regime_strings_not_in_copy_are_void"
+  },
+  {
+   "id": "B16",
+   "round": "WO-I16",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "README.md, which mentions a URL, given as that URL's held copy",
+   "class": "copy not tied to source",
+   "fixed_at": "f2d6e27",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::ContentFromWOI16.test_n2_file_that_mentions_a_url_is_not_its_copy"
+  },
+  {
+   "id": "B17",
+   "round": "WO-GR11",
+   "found_by": "GPT-6.2 (self-reported); Kimi K3 found the same class independently",
+   "input": "a file the author wrote, filed in evidence/ with the URL and the values, given as the held copy",
+   "class": "source identity",
+   "fixed_at": "8085910",
+   "status": "LISTED_UNVERIFIED",
+   "test": "tests/test_physical_base.py::IdentityFromWOGR11.test_fabricated_copy_passes_but_is_listed_unverified"
+  }
+ ]
+}

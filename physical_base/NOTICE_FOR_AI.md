@@ -36,6 +36,9 @@ separate things, only the middle two checked here: the copy came from the source
 (retrieval identity), the bytes are unchanged (hash), the values are present (substring),
 the values sit in the right context, and the source supports the claim.
 
+Every named break so far, with the commit that answered it and the test that pins it:
+`physical_base/breaks.json` (counting rule: one per entry). Retry those before looking for a new one.
+
 "A money term with no record may not carry load" is a rule for agents, not a
 gate the code enforces. `scan.py` finds candidate terms and drafts VOID records;
 nothing blocks a load-bearing use that skips it.
