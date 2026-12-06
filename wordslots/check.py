@@ -29,7 +29,10 @@ each with a width. A value longer than its width, or a number outside its
 picture, is VOID ("would truncate"): nothing is ever cut to fit.
     word        X(20)   the word claimed
     slots               {slot name: filling}; a filling is text X(40), or
-                        {"text", "value", "unit", "status", "is"}
+                        {"text", "value", "unit", "status", "is", "basis", "conversion"};
+                        basis X(40) names what the unit is per or of ("tonne of ore");
+                        conversion {"value", "unit", "from", "to", "chosen_by"} brings this
+                        side to the other side's basis (from/to/chosen_by X(40))
     reading     X(8)    PHYSICAL / SOCIAL; required for an EMOTIVE word
     sense       X(12)   which sense of the word, where the table declares senses
                         under sense_field "sense" (safe: PROTECTED / NOT_PERILOUS)
@@ -165,7 +168,8 @@ def same_name_units(unit):
 VERSION = "wordslots branch4-6"
 RECORD_FIELDS = ("word", "slots", "reading", "sense", "magnitude", "evidential", "speaker",
                  "oral_record", "source_id", "source_path", "table")
-FILLING_FIELDS = ("text", "value", "unit", "status", "is")
+FILLING_FIELDS = ("text", "value", "unit", "status", "is", "basis", "conversion")
+CONVERSION_FIELDS = ("value", "unit", "from", "to", "chosen_by")
 SLOT_FIELDS = ("name", "role", "required", "status", "bounds", "ranges",
                "source_predicate", "senses")
 WORD_FIELDS = ("status", "class", "shape", "slots", "magnitude_required_for",
@@ -184,7 +188,7 @@ MEMORY_PROVENANCE = {"basis": "memory", "event": "past, as remembered by the spe
 SELF_WORDS = ("i", "me", "myself")
 WIDTHS = {"word": 20, "slot_text": 40, "reading": 8, "sense": 12, "unit": 24, "evidential": 10,
           "speaker": 40, "source_id": 40, "source_path": 80, "range_name": 20,
-          "answered_by": 40}
+          "answered_by": 40, "basis": 40}
 MAGNITUDE_PIC = {"picture": "S9(7)V9(9)", "integer_digits": 7, "decimal_digits": 9}
 # V9(4) until 2026-12-06: it refused 47.975 kWh/t written as 0.047975 MWh/t, the explicit
 # conversion the unit check asks for (Indus, WO-X11 B2)
@@ -522,6 +526,19 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
                 fits(f.get("text"), "slot_text", f"slot {s['name']}")
                 fits(f.get("unit"), "unit", f"slot {s['name']} unit")
                 fits(f.get("is"), "range_name", f"slot {s['name']} range name")
+                fits(f.get("basis"), "basis", f"slot {s['name']} basis")
+                conv = f.get("conversion")
+                if conv is not None:
+                    if not isinstance(conv, dict) or [k for k in conv if k not in CONVERSION_FIELDS]:
+                        raise Void(f"slot {s['name']}: conversion is a record of "
+                                   + ", ".join(CONVERSION_FIELDS), s["name"])
+                    missing_c = [k for k in CONVERSION_FIELDS if conv.get(k) in (None, "")]
+                    if missing_c:
+                        raise Void(f"slot {s['name']}: conversion lacks {missing_c[0]}", s["name"])
+                    fits_number(conv["value"], f"slot {s['name']} conversion value")
+                    fits(conv["unit"], "unit", f"slot {s['name']} conversion unit")
+                    for k in ("from", "to", "chosen_by"):
+                        fits(conv[k], "basis", f"slot {s['name']} conversion {k}")
                 if f.get("value") is not None and not isinstance(f["value"], (list, dict)):
                     fits_number(f["value"], f"slot {s['name']} value")
             elif f is not None and not isinstance(f, str):
@@ -669,6 +686,7 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
         # given without a unit, is DEGRADED (a required unit is missing). Neither side with a
         # unit or a value: not checked (UNITS_NOT_GIVEN).
         unequal = None
+        basis_differs = None
         if entry.get("class") == "COMPARATIVE":
             side = {k: filled.get(k) if isinstance(filled.get(k), dict) else {} for k in ("x1", "x2")}
             u = {k: (side[k].get("unit") or "").strip() or None for k in side}
@@ -686,6 +704,29 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
                              f"{k} has no unit field")
             else:
                 rec["units_as_written"] = "UNITS_NOT_GIVEN"
+            # ---- basis / referent (DESIGN 9.1 in JinnZ2; WO-X11 G1, all four families): the
+            # unit trap fires when the strings AGREE and the referents differ (WO-X9 Z01: kWh/t of
+            # metal vs kWh/t of ore). A numeric comparative names each side's basis; a basis
+            # missing is DEGRADED; bases that differ with no recorded conversion are UNDECIDED,
+            # never PASS. This checks that the basis is recorded and converted, not that the
+            # conversion's value is right (that is an arithmetic check, e.g. nolang).
+            if has_value["x1"] and has_value["x2"]:
+                b = {k: (side[k].get("basis") or "").strip() or None for k in side}
+                for k in ("x1", "x2"):
+                    if not b[k]:
+                        lack(f"{k} basis", "basis", "a numeric comparative names what each side's "
+                             f"unit is per or of (basis); {k} has none")
+                if b["x1"] and b["x2"]:
+                    if b["x1"].lower() == b["x2"].lower():
+                        rec["basis"] = "SAME_BASIS"
+                    else:
+                        conv = [side[k].get("conversion") for k in side if side[k].get("conversion")]
+                        if conv:
+                            rec["basis"] = "BASIS_CONVERTED"
+                            rec["conversion"] = conv[0]
+                        else:
+                            rec["basis"] = "BASIS_DIFFERS"
+                            basis_differs = b
         # ---- a unit whose name names several quantities (any class) ----
         mag = claim.get("magnitude")
         units = [(k, f["unit"]) for k, f in filled.items() if isinstance(f, dict) and f.get("unit")]
@@ -734,6 +775,12 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
                        located_error={"slot": r["slot"], "range": r["range"],
                                       "rule": "value straddles the declared bounds",
                                       "bounds": r["bounds"]})
+        elif basis_differs:
+            rec.update(verdict="UNDECIDED", status="DERIVED",
+                       located_error={"slot": "x2", "rule": "BASIS_DIFFERS: x1 per "
+                                      f"{basis_differs['x1']}, x2 per {basis_differs['x2']}; record "
+                                      "the conversion (value, unit, from, to, chosen_by) or the "
+                                      "comparison is not decided"})
         else:
             rec.update(verdict="PASS", status="DERIVED", pass_equivalent=True)
             if self_scope:
