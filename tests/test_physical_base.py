@@ -568,6 +568,13 @@ class BreaksLedger(unittest.TestCase):
             self.assertTrue(hasattr(globals()[cls], meth), b["id"])
 
     def test_named_commits_exist(self):
+        sh = subprocess.run(["git", "rev-parse", "--is-shallow-repository"], cwd=ROOT,
+                            capture_output=True, text=True)
+        if sh.returncode != 0:
+            self.skipTest("not a git checkout")
+        if sh.stdout.strip() == "true":
+            # CI checks out with fetch-depth 1: older commits are absent, not wrong
+            self.skipTest("shallow clone: history not present")
         for b in self.LEDGER["breaks"]:
             r = subprocess.run(["git", "cat-file", "-e", b["fixed_at"] + "^{commit}"],
                                cwd=ROOT, capture_output=True)
