@@ -33,7 +33,7 @@ picture, is VOID ("would truncate"): nothing is ever cut to fit.
     reading     X(8)    PHYSICAL / SOCIAL; required for an EMOTIVE word
     sense       X(12)   which sense of the word, where the table declares senses
                         under sense_field "sense" (safe: PROTECTED / NOT_PERILOUS)
-    magnitude           {"value": S9(7)V9(4), "unit": X(24)}  (X(12) until 2026-12-06:
+    magnitude           {"value": S9(7)V9(9), "unit": X(24)}  (X(12) until 2026-12-06:
                         a qualified unit such as kWh/short_ton did not fit)
     evidential  X(10)   how the claimant knows (below)
     speaker     X(40)   who is making the claim
@@ -116,17 +116,48 @@ from numcheck.check import Bad, check_point, to_interval
 # qualified name (one token: short_ton, oz_troy, tbsp_US ...) is written.
 SAME_NAME = json.loads((Path(__file__).resolve().parent / "same_name_units.json")
                        .read_text(encoding="utf-8"))
-_WRITTEN = {w: k for k, v in SAME_NAME["names"].items() for w in v["written"]}
+# WO-X11 (Kimi, Indus, GPT): exact-string matching let TON, Gallon, gals, ozs, OZ through, and split
+# qualified names written with a space or hyphen ("short ton"). Words of three letters or more now
+# match in any case and with a plural s; shorter symbols match exactly, because case carries meaning
+# (T tesla, t tonne). A token joining a bare name to a qualifier the table does not know (ton_Cu) is
+# flagged as well.
+_EXACT = {w: k for k, v in SAME_NAME["names"].items() for w in v["written"] if len(w) < 3}
+_FOLDED = {w.lower(): k for k, v in SAME_NAME["names"].items() for w in v["written"] if len(w) >= 3}
+_QUALIFIED = {m["qualified"].lower() for v in SAME_NAME["names"].values() for m in v["meanings"]}
 _UNIT_TOKEN = re.compile(r"[A-Za-z_][A-Za-z_.]*")
+_QUALIFIER_WORDS = re.compile(
+    r"\b(short|long|metric|assay|register|US|UK|imperial|troy|avoirdupois|nautical|statute|survey|"
+    r"international|apothecaries|fluid|fl)\.?[\s-]+(?=[A-Za-z])", re.I)
+
+
+def _bare(tok):
+    if tok in _EXACT:
+        return _EXACT[tok]
+    low = tok.lower()
+    if len(low) >= 3:
+        if low in _FOLDED:
+            return _FOLDED[low]
+        if low.endswith("s") and low[:-1] in _FOLDED:
+            return _FOLDED[low[:-1]]
+        if low.endswith("s") and low[:-1] in {k.lower() for k in _EXACT}:
+            return _EXACT.get(tok[:-1]) or next(v for k, v in _EXACT.items() if k.lower() == low[:-1])
+    return None
 
 
 def same_name_units(unit):
     """Bare same-name unit tokens in a unit string, with the meanings known for each."""
     out = []
-    for tok in _UNIT_TOKEN.findall(unit or ""):
+    text = _QUALIFIER_WORDS.sub(lambda m: m.group(1) + "_", unit or "")
+    for tok in _UNIT_TOKEN.findall(text):
         tok = tok.rstrip(".")
-        if tok in _WRITTEN:
-            name = _WRITTEN[tok]
+        low = tok.lower()
+        if low in _QUALIFIED or ("_" in low and "_".join(reversed(low.split("_", 1))) in _QUALIFIED):
+            continue                                    # oz_troy and troy_oz are one name
+        name = _bare(tok)
+        if name is None and "_" in tok:
+            # a bare name inside an unknown compound (ton_Cu): which ton is still not said
+            name = next((n for part in tok.split("_") if (n := _bare(part))), None)
+        if name:
             out.append({"token": tok, "name": name,
                         "meanings": [m["qualified"] for m in SAME_NAME["names"][name]["meanings"]]})
     return out
@@ -154,7 +185,9 @@ SELF_WORDS = ("i", "me", "myself")
 WIDTHS = {"word": 20, "slot_text": 40, "reading": 8, "sense": 12, "unit": 24, "evidential": 10,
           "speaker": 40, "source_id": 40, "source_path": 80, "range_name": 20,
           "answered_by": 40}
-MAGNITUDE_PIC = {"picture": "S9(7)V9(4)", "integer_digits": 7, "decimal_digits": 4}
+MAGNITUDE_PIC = {"picture": "S9(7)V9(9)", "integer_digits": 7, "decimal_digits": 9}
+# V9(4) until 2026-12-06: it refused 47.975 kWh/t written as 0.047975 MWh/t, the explicit
+# conversion the unit check asks for (Indus, WO-X11 B2)
 ORAL_CHECKS = ("shared", "multi_gen", "checkable", "not_central")
 ORAL_EXTRA = ("answered_by", "checkable_ref")
 SOURCE_REASON = "no source: {route} claim names where it comes from in {field}"
@@ -176,7 +209,7 @@ def fits(value, field, what):
 
 
 def fits_number(value, what):
-    """A number against S9(7)V9(4): at most 7 integer and 4 decimal digits."""
+    """A number against S9(7)V9(9): at most 7 integer and 9 decimal digits (4 until 2026-12-06)."""
     if isinstance(value, bool) or value is None or isinstance(value, float):
         raise Void(f"{what}: not an exact number")
     try:
@@ -654,9 +687,13 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
             else:
                 rec["units_as_written"] = "UNITS_NOT_GIVEN"
         # ---- a unit whose name names several quantities (any class) ----
-        for k, f in filled.items():
-            if isinstance(f, dict) and f.get("unit"):
-                for hit in same_name_units(f["unit"]):
+        mag = claim.get("magnitude")
+        units = [(k, f["unit"]) for k, f in filled.items() if isinstance(f, dict) and f.get("unit")]
+        if isinstance(mag, dict) and mag.get("unit"):
+            units.append(("magnitude", mag["unit"]))    # WO-X11 (Indus, GPT): magnitude was not scanned
+        for k, unit in units:
+            if True:
+                for hit in same_name_units(unit):
                     rec.setdefault("same_name_units", []).append(dict(hit, slot=k))
                     lack(f"{k} unit", "unit", f"'{hit['token']}' names several quantities ("
                          + ", ".join(hit["meanings"]) + "); write which one")
