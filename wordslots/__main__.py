@@ -48,6 +48,10 @@ def main(argv):
             elif r["located_error"] and "range" in r["located_error"]:
                 e = r["located_error"]
                 line += f" | slot {e['slot']} range {e['range']}: {e['rule']}"
+            elif r["located_error"] and r["located_error"].get("rule"):
+                # Indus WO-X10 B2: a FAIL without a range printed no reason
+                e = r["located_error"]
+                line += f" | slot {e['slot']}: {e['rule']}"
             for g in r["ranges"]:
                 line += f" | {g['slot']} {g['range']}: {g['state']}"
             line += (f" | verdict status {r['status']} | claim: {r['evidential'] or 'null'}"

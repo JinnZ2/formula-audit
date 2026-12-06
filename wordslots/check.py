@@ -83,7 +83,8 @@ VERDICT (status DERIVED; VOID has none):
                missing item is listed with its name, its reason and where it
                came from. DEGRADED is not PASS and must not be read as one.
     FAIL       a numeric slot value lies outside its declared bounds (located), or a
-               COMPARATIVE's x1 and x2 carry different units (INCOMMENSURABLE)
+               COMPARATIVE's x1 and x2 are not written in one unit (UNITS_NOT_ONE; checks
+               the unit as written, not physical commensurability)
     UNDECIDED  a numeric slot value straddles its bounds
     VOID       unknown word; an undeclared field or slot; a bad tag (unknown
                evidential, reading, status, class); a value that would
@@ -599,6 +600,34 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
         rec["usable"] = {"slots": {r["name"]: r["filling"] for r in rows
                                    if r["slot_state"] == "FILLED"},
                          "reading": reading, "magnitude": magnitude}
+        # ---- a comparative compares in ONE property (x3), so x1 and x2 are written in ONE unit
+        # (WO-X9: "8,715 kWh per ton of metal is 180 times 47.975 kWh per ton of ore").
+        # What this checks is the unit AS WRITTEN, after removing spaces ("kWh/t" = "kWh / t").
+        # It does not decide physical commensurability (WO-X10, Indus, GPT): kWh against MWh
+        # converts, and "t" against "tonne" is one unit, yet both FAIL here as UNITS_NOT_ONE,
+        # because the record must state both sides in one unit; and one token on both sides
+        # (kWh/t of metal against kWh/t of ore written as kWh/t) PASSES, because the basis lives
+        # in x3 and the text, not in the unit string. A unit given on one side only, or a value
+        # given without a unit, is DEGRADED (a required unit is missing). Neither side with a
+        # unit or a value: not checked (UNITS_NOT_GIVEN).
+        unequal = None
+        if entry.get("class") == "COMPARATIVE":
+            side = {k: filled.get(k) if isinstance(filled.get(k), dict) else {} for k in ("x1", "x2")}
+            u = {k: (side[k].get("unit") or "").strip() or None for k in side}
+            has_value = {k: side[k].get("value") is not None for k in side}
+            if u["x1"] and u["x2"]:
+                same = u["x1"].replace(" ", "") == u["x2"].replace(" ", "")
+                rec["units_as_written"] = "SAME_UNIT" if same else "UNITS_NOT_ONE"
+                if not same:
+                    unequal = u
+            elif u["x1"] or u["x2"] or has_value["x1"] or has_value["x2"]:
+                rec["units_as_written"] = "UNIT_MISSING"
+                for k in ("x1", "x2"):
+                    if not u[k]:
+                        lack(f"{k} unit", "unit", "a comparative states both sides in one unit; "
+                             f"{k} has no unit field")
+            else:
+                rec["units_as_written"] = "UNITS_NOT_GIVEN"
         if missing:
             rec["degraded"] = {"missing": missing, "kept": sorted(rec["usable"]["slots"]),
                                "note": "what is filled is kept and usable; this record is "
@@ -608,18 +637,6 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
             if row["slot_state"] == "FILLED":
                 rec["ranges"] += _range_check(word, s, row["filling"], magnitude,
                                               get("source_path"))
-        # ---- a comparative compares in ONE property (x3): x1 and x2 in different units do not
-        # compare (WO-X9: "8,715 kWh per ton of metal is 180 times 47.975 kWh per ton of ore").
-        # Unit strings are compared after removing spaces; the same unit spelled two ways is
-        # flagged too, so write units one way. A filling without a unit is not checked.
-        incomm = None
-        if entry.get("class") == "COMPARATIVE":
-            u = {k: (filled.get(k) or {}).get("unit") if isinstance(filled.get(k), dict) else None
-                 for k in ("x1", "x2")}
-            rec["commensurable"] = "UNITS_NOT_GIVEN" if not (u["x1"] and u["x2"]) else (
-                "SAME_UNIT" if u["x1"].replace(" ", "") == u["x2"].replace(" ", "") else "DIFFERENT_UNITS")
-            if rec["commensurable"] == "DIFFERENT_UNITS":
-                incomm = u
         states = [r["state"] for r in rec["ranges"]]
         if "VOID" in states:
             r = next(x for x in rec["ranges"] if x["state"] == "VOID")
@@ -632,11 +649,12 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
                                       "rule": "value outside the declared bounds",
                                       "bounds": r["bounds"],
                                       "value": r["numcheck"]["intervals"]["lhs"]})
-        elif incomm:
+        elif unequal:
             rec.update(verdict="FAIL", status="DERIVED",
-                       located_error={"slot": "x2", "rule": "INCOMMENSURABLE: x1 in "
-                                      f"{incomm['x1']}, x2 in {incomm['x2']}; a comparative "
-                                      "compares in one property (x3)"})
+                       located_error={"slot": "x2", "rule": "UNITS_NOT_ONE: x1 in "
+                                      f"{unequal['x1']}, x2 in {unequal['x2']}; a comparative "
+                                      "states both sides in one unit (convert explicitly; this "
+                                      "checks the unit as written, not physical commensurability)"})
         elif missing:
             rec.update(verdict="DEGRADED", status="DERIVED",
                        located_error={"slot": missing[0]["name"],
