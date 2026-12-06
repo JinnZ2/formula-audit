@@ -774,3 +774,49 @@ class TestCli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Incommensurable(unittest.TestCase):
+    """WO-X9 (Indus, GPT, Grok, Kimi): a comparative states both sides in one unit.
+    WO-X10 (Indus, GPT, Grok): this checks the unit as written, not physical commensurability."""
+
+    def _more(self, u1, u2, v2="47.975"):
+        x2 = {"text": "Em", "value": v2}
+        if u2 is not None:
+            x2["unit"] = u2
+        return claim("more", {"x1": {"text": "Es", "value": "8715", "unit": u1},
+                              "x2": x2, "x3": "energy per ton", "x4": "180 times"},
+                     evidential="ja'o")
+
+    def test_different_units_fail(self):
+        r = self._more("kWh/t_metal", "kWh/t_ore")
+        self.assertEqual((r["verdict"], r["units_as_written"]), ("FAIL", "UNITS_NOT_ONE"))
+        self.assertIn("UNITS_NOT_ONE", r["located_error"]["rule"])
+
+    def test_same_units_pass(self):
+        r = self._more("kWh/t", "kWh/t")
+        self.assertEqual((r["verdict"], r["units_as_written"]), ("PASS", "SAME_UNIT"))
+
+    def test_spaces_do_not_count(self):
+        self.assertEqual(self._more("kWh/t", "kWh / t")["units_as_written"], "SAME_UNIT")
+
+    def test_convertible_still_fails_as_written(self):
+        # Indus WO-X10 B2-3: MWh against kWh converts; the record must still use one unit
+        r = self._more("MWh/t", "kWh/t")
+        self.assertEqual(r["verdict"], "FAIL")
+        self.assertIn("not physical commensurability", r["located_error"]["rule"])
+
+    def test_unit_on_one_side_is_degraded(self):
+        # Indus WO-X10 B3, GPT B2-4, Grok B2: a unit left off one side PASSED
+        r = self._more("kWh/t", None)
+        self.assertEqual((r["verdict"], r["units_as_written"]), ("DEGRADED", "UNIT_MISSING"))
+        self.assertIn("x2 unit", [m["name"] for m in r["degraded"]["missing"]])
+
+    def test_value_without_unit_is_degraded(self):
+        r = claim("more", {"x1": {"text": "a", "value": "3"}, "x2": {"text": "b", "value": "2"},
+                           "x3": "c", "x4": "d"}, evidential="ja'o")
+        self.assertEqual((r["verdict"], r["units_as_written"]), ("DEGRADED", "UNIT_MISSING"))
+
+    def test_no_units_no_values_not_checked(self):
+        r = claim("more", {"x1": "a", "x2": "b", "x3": "c", "x4": "d"}, evidential="ja'o")
+        self.assertEqual(r["units_as_written"], "UNITS_NOT_GIVEN")

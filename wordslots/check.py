@@ -82,7 +82,9 @@ VERDICT (status DERIVED; VOID has none):
                se'o is applied to something external. What is filled is kept and usable; each
                missing item is listed with its name, its reason and where it
                came from. DEGRADED is not PASS and must not be read as one.
-    FAIL       a numeric slot value lies outside its declared bounds (located)
+    FAIL       a numeric slot value lies outside its declared bounds (located), or a
+               COMPARATIVE's x1 and x2 are not written in one unit (UNITS_NOT_ONE; checks
+               the unit as written, not physical commensurability)
     UNDECIDED  a numeric slot value straddles its bounds
     VOID       unknown word; an undeclared field or slot; a bad tag (unknown
                evidential, reading, status, class); a value that would
@@ -598,6 +600,34 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
         rec["usable"] = {"slots": {r["name"]: r["filling"] for r in rows
                                    if r["slot_state"] == "FILLED"},
                          "reading": reading, "magnitude": magnitude}
+        # ---- a comparative compares in ONE property (x3), so x1 and x2 are written in ONE unit
+        # (WO-X9: "8,715 kWh per ton of metal is 180 times 47.975 kWh per ton of ore").
+        # What this checks is the unit AS WRITTEN, after removing spaces ("kWh/t" = "kWh / t").
+        # It does not decide physical commensurability (WO-X10, Indus, GPT): kWh against MWh
+        # converts, and "t" against "tonne" is one unit, yet both FAIL here as UNITS_NOT_ONE,
+        # because the record must state both sides in one unit; and one token on both sides
+        # (kWh/t of metal against kWh/t of ore written as kWh/t) PASSES, because the basis lives
+        # in x3 and the text, not in the unit string. A unit given on one side only, or a value
+        # given without a unit, is DEGRADED (a required unit is missing). Neither side with a
+        # unit or a value: not checked (UNITS_NOT_GIVEN).
+        unequal = None
+        if entry.get("class") == "COMPARATIVE":
+            side = {k: filled.get(k) if isinstance(filled.get(k), dict) else {} for k in ("x1", "x2")}
+            u = {k: (side[k].get("unit") or "").strip() or None for k in side}
+            has_value = {k: side[k].get("value") is not None for k in side}
+            if u["x1"] and u["x2"]:
+                same = u["x1"].replace(" ", "") == u["x2"].replace(" ", "")
+                rec["units_as_written"] = "SAME_UNIT" if same else "UNITS_NOT_ONE"
+                if not same:
+                    unequal = u
+            elif u["x1"] or u["x2"] or has_value["x1"] or has_value["x2"]:
+                rec["units_as_written"] = "UNIT_MISSING"
+                for k in ("x1", "x2"):
+                    if not u[k]:
+                        lack(f"{k} unit", "unit", "a comparative states both sides in one unit; "
+                             f"{k} has no unit field")
+            else:
+                rec["units_as_written"] = "UNITS_NOT_GIVEN"
         if missing:
             rec["degraded"] = {"missing": missing, "kept": sorted(rec["usable"]["slots"]),
                                "note": "what is filled is kept and usable; this record is "
@@ -619,6 +649,12 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
                                       "rule": "value outside the declared bounds",
                                       "bounds": r["bounds"],
                                       "value": r["numcheck"]["intervals"]["lhs"]})
+        elif unequal:
+            rec.update(verdict="FAIL", status="DERIVED",
+                       located_error={"slot": "x2", "rule": "UNITS_NOT_ONE: x1 in "
+                                      f"{unequal['x1']}, x2 in {unequal['x2']}; a comparative "
+                                      "states both sides in one unit (convert explicitly; this "
+                                      "checks the unit as written, not physical commensurability)"})
         elif missing:
             rec.update(verdict="DEGRADED", status="DERIVED",
                        located_error={"slot": missing[0]["name"],
