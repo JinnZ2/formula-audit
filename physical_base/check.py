@@ -46,9 +46,11 @@ Q8 carries `evidence` (URL, DOI or repo path); otherwise it stays UNRESOLVED_FRA
 
 Form, not truth: an answer with no letter or digit counts as missing; holds:true
 needs held evidence; a non-CONSTRUCTED term needs a held Q2 source. Held = an
-existing repo path, or a URL/DOI plus a copy in the repo bound by sha256. The
-checker verifies that these slots are filled and point somewhere; it cannot tell an
-invented source from a real one. A reader has to follow the locators.
+existing repo path, or a URL/DOI plus a copy in evidence/ bound by sha256 that
+contains the URL. Values taken from a source (Q2 rate and regime, each Q4 regime
+point) must appear, as written, in the held copy. The checker cannot tell an invented
+source from a real one, or whether a copy supports the Q8 claim. A reader has to follow
+the locators. A CONSTRUCTED term is held to no source: its PASS shows a shape only.
 
 Verdicts per term: FAIL if any FAIL; else VOID if any VOID; else PASS.
 PASS means every question was answered in physical units and the answers point at
@@ -151,45 +153,77 @@ URL_OR_DOI = re.compile(r"(https?://\S+|doi:\s*\S+|\b10\.\d{4,9}/\S+)", re.I)
 PATH_LOC = re.compile(r"[\w./-]+\.(json|py|md|csv|txt|pdf)\b", re.I)
 
 
-def _held_ok(held, base, locator=None):
+EVIDENCE_DIR = "evidence/"
+
+
+def _held_text(held, base, locator=None):
     """A held copy: {"path": repo path, "sha256": hex}. It must exist, hash the same, sit
-    outside the checker's own files, and, when it stands for a URL/DOI, contain that exact
-    locator text, so the copy is tied to the address it vouches for (Indus WO-I15, N1b:
-    an .invalid URL was vouched for by check.py). Whether the copy SAYS what the record
-    claims is not checked: that needs a reader."""
+    in evidence/, and, when it stands for a URL/DOI, contain that exact locator text.
+    Returns the copy's text, or None.
+
+    evidence/ only (Indus WO-I16, N2: README.md mentions an AUDIT_PROTOCOL URL, so it was
+    accepted as a held copy of that URL). A file that only mentions an address is not a
+    copy of it; a copy is filed as one. Whether the copy SAYS what the record claims is
+    checked only for the values the record takes from it (rate, regime): see _not_found."""
     if not isinstance(held, dict) or _blank(held.get("path")) or _blank(held.get("sha256")):
-        return False
+        return None
     rel = held["path"].strip().lstrip("./")
-    if rel.startswith(INSTRUMENT_DIRS):
-        return False
+    if not rel.startswith(EVIDENCE_DIR) or ".." in Path(rel).parts:
+        return None
     f = base / rel
     if not f.is_file():
-        return False
+        return None
     data = f.read_bytes()
     if hashlib.sha256(data).hexdigest() != held["sha256"].strip().lower():
-        return False
-    if locator is not None:
-        return locator.strip() in data.decode("utf-8", "replace")
-    return True
+        return None
+    text = data.decode("utf-8", "replace")
+    if locator is not None and locator.strip() not in text:
+        return None
+    return text
 
 
-def _has_locator(text, held=None, root=None):
-    """A source a reader can check, offline, in this repo.
+def _held_ok(held, base, locator=None):
+    return _held_text(held, base, locator) is not None
+
+
+def _source_text(text, held=None, root=None):
+    """The text of a source a reader can check, offline, in this repo; None if not held.
 
     The class, not the instances: a locator counts only if what it points to is
     HELD here. A repo path must exist (GPT WO-GR7: invented file names). A URL or DOI
-    cannot be resolved offline, so it counts only with a held copy {path, sha256}
-    that exists and matches (Indus WO-GR8: an .invalid URL passed). The checker still
-    cannot tell whether the held copy says what the record claims."""
+    cannot be resolved offline, so it counts only with a held copy {path, sha256} in
+    evidence/ that exists, matches and contains the URL (Indus WO-GR8, WO-I15, WO-I16)."""
     if not isinstance(text, str):
-        return False
+        return None
     base = Path(root) if root else ROOT
     if URL_OR_DOI.search(text):
-        return _held_ok(held, base, locator=URL_OR_DOI.search(text).group(0))
+        return _held_text(held, base, locator=URL_OR_DOI.search(text).group(0))
     # a repo path counts if it exists and is not the checker's own code or tests
-    return any((base / m.group(0)).is_file()
-               and not m.group(0).lstrip("./").startswith(INSTRUMENT_DIRS)
-               for m in PATH_LOC.finditer(text))
+    for m in PATH_LOC.finditer(text):
+        rel = m.group(0).lstrip("./")
+        f = base / rel
+        if f.is_file() and not rel.startswith(INSTRUMENT_DIRS):
+            return f.read_bytes().decode("utf-8", "replace")
+    return None
+
+
+def _has_locator(text, held=None, root=None):
+    return _source_text(text, held, root) is not None
+
+
+def _norm(v):
+    return " ".join(str(v).split()).casefold()
+
+
+def _not_found(values, text):
+    """Names of the values (dict name -> value) whose text does not appear in the held copy.
+
+    The class, not the instances (Indus WO-I16): every rule so far tested the SHAPE of a
+    value (has letters, is a list, is held). N1: five two-letter strings satisfied the
+    regime rule; N2: a held copy vouched for a rate it does not contain. A value the record
+    takes from a source must be found, as written, in the held copy of that source."""
+    t = _norm(text)
+    return [k for k, v in values.items() if _norm(v) not in t]
 
 
 def check_term(t):
@@ -225,15 +259,25 @@ def check_term(t):
     m = _missing(q.get("Q2_conversion"), ("rate", "unit", "place", "date", "source"))
     if m:
         void.append(f"Q2 conversion missing {m} (frozen without place/date/source)")
-    elif not t.get("constructed") and not _has_locator(
-            q["Q2_conversion"]["source"], q["Q2_conversion"].get("held")):
-        void.append("Q2 source not held in the repo (an existing path, or a URL/DOI with "
-                    "held {path, sha256})")
+    q2_text = None
+    if not m and not t.get("constructed"):
+        q2_text = _source_text(q["Q2_conversion"]["source"], q["Q2_conversion"].get("held"))
+        if q2_text is None:
+            void.append("Q2 source not held in the repo (an existing path, or a URL/DOI with "
+                        "held {path, sha256} in evidence/)")
     if isinstance(q.get("Q2_conversion"), dict):
-        g = _regime_gaps(q["Q2_conversion"].get("regime"))
+        reg = q["Q2_conversion"].get("regime")
+        g = _regime_gaps(reg)
         if g:
             void.append(f"Q2 regime not declared: {g} (a money figure is valid only "
                         f"under the rules that produced it)")
+        if q2_text is not None:
+            vals = {"rate": q["Q2_conversion"]["rate"]}
+            vals.update({k: reg[k] for k in REGIME if k not in g})
+            nf = _not_found(vals, q2_text)
+            if nf:
+                void.append(f"Q2 values not found in the held source: {nf} (a held copy "
+                            f"vouches only for what it contains)")
 
     b = q.get("Q3_boundary")
     m = _missing(b, ("inside", "outside", "cut_sensitivity"))
@@ -263,10 +307,21 @@ def check_term(t):
             void.append("Q4 regimes must be a list of at least two regime objects, one per "
                         "date/place compared")
         else:
-            changed = [k for k in REGIME if len({str(x.get(k)).strip() for x in regs}) > 1]
+            changed = [k for k in REGIME if len({_norm(x.get(k)) for x in regs}) > 1]
             undeclared = sorted({g for x in regs for g in _regime_gaps(x)})
             if undeclared:
                 void.append(f"Q4 regime not declared across the spread: {undeclared}")
+            if not t.get("constructed"):
+                # each regime point is a figure taken from a source (Indus WO-I16, N1)
+                unheld = []
+                for i, x in enumerate(regs):
+                    txt = _source_text(x.get("source"), x.get("held"))
+                    vals = {k: x[k] for k in REGIME if k not in _regime_gaps(x)}
+                    if txt is None or _not_found(vals, txt):
+                        unheld.append(i)
+                if unheld:
+                    void.append(f"Q4 regime points {unheld} not found in a held source (each "
+                                f"point needs source + held, its values in the copy)")
             if changed and _no_text(q["Q4_spread"].get("bridge")):
                 void.append(f"Q4 regime changed across the spread ({changed}): not the same "
                             f"unit unless a bridge says how the figures were made comparable")

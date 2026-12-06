@@ -439,5 +439,73 @@ class TypesFromWOGR10(unittest.TestCase):
             self.assertTrue(any("at least two regime objects" in x for x in r["void"]), regs)
 
 
+class ContentFromWOI16(unittest.TestCase):
+    """Indus WO-I16 (2026-12-06) at 1d0ac11: every rule tested a value's shape. N1 five
+    two-letter regime strings passed; N2 README.md, which mentions a URL, was accepted as
+    the held copy of it. Closed as a class: values taken from a source must be found in
+    the held copy, and a held copy of a URL is filed in evidence/."""
+
+    FIX = "evidence/CONSTRUCTED_held_copy_fixture.txt"
+    URL = "https://example.invalid/rates-2026-12-06"
+
+    def sha(self, rel):
+        return hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
+
+    def sourced(self):
+        t = full()
+        t["constructed"] = False
+        q2 = t["questions"]["Q2_conversion"]
+        q2["source"] = self.URL
+        q2["held"] = {"path": self.FIX, "sha256": self.sha(self.FIX)}
+        return t
+
+    def test_sourced_values_found_in_copy_pass(self):
+        self.assertFalse(any(x.startswith("Q2") for x in check_term(self.sourced())["void"]))
+
+    def test_n1_regime_strings_not_in_copy_are_void(self):
+        t = self.sourced()
+        t["questions"]["Q2_conversion"]["regime"] = {k: "ab" for k in
+            ("monetary_policy", "exchange_rate", "accounting", "banking_regulation", "governance")}
+        r = check_term(t)
+        self.assertTrue(any("Q2 values not found" in x and "governance" in x for x in r["void"]))
+
+    def test_rate_not_in_copy_is_void(self):
+        t = self.sourced()
+        t["questions"]["Q2_conversion"]["rate"] = "3.6e6"
+        r = check_term(t)
+        self.assertTrue(any("Q2 values not found" in x and "rate" in x for x in r["void"]))
+
+    def test_n2_file_that_mentions_a_url_is_not_its_copy(self):
+        t = self.sourced()
+        url = "https://github.com/JinnZ2/JinnZ2/blob/main/AUDIT_PROTOCOL.md"
+        self.assertIn(url, (ROOT / "README.md").read_text(encoding="utf-8"))
+        t["questions"]["Q2_conversion"]["source"] = url
+        t["questions"]["Q2_conversion"]["held"] = {"path": "README.md", "sha256": self.sha("README.md")}
+        t["questions"]["Q8_reexpression"]["evidence"] = url
+        t["questions"]["Q8_reexpression"]["evidence_held"] = {"path": "README.md",
+                                                              "sha256": self.sha("README.md")}
+        r = check_term(t)
+        self.assertTrue(any("Q2 source not held" in x for x in r["void"]))
+        self.assertTrue(any("Q8 holds asserted without held evidence" in x for x in r["void"]))
+
+    def test_q4_regime_points_need_held_sources(self):
+        t = self.sourced()
+        base = dict(t["questions"]["Q2_conversion"]["regime"])
+        t["questions"]["Q4_spread"]["regimes"] = [dict(base), dict(base)]
+        r = check_term(t)
+        self.assertTrue(any("Q4 regime points [0, 1]" in x for x in r["void"]))
+        held = {"source": self.URL, "held": {"path": self.FIX, "sha256": self.sha(self.FIX)}}
+        t["questions"]["Q4_spread"]["regimes"] = [dict(base, **held), dict(base, **held)]
+        self.assertFalse(any(x.startswith("Q4") for x in check_term(t)["void"]))
+
+    def test_constructed_terms_are_held_to_no_source(self):
+        t = full()
+        t["questions"]["Q2_conversion"]["regime"] = {k: "ab" for k in
+            ("monetary_policy", "exchange_rate", "accounting", "banking_regulation", "governance")}
+        r = check_term(t)
+        self.assertEqual(r["verdict"], "PASS")
+        self.assertTrue(r["constructed"])
+
+
 if __name__ == "__main__":
     unittest.main()
