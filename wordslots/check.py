@@ -33,7 +33,8 @@ picture, is VOID ("would truncate"): nothing is ever cut to fit.
     reading     X(8)    PHYSICAL / SOCIAL; required for an EMOTIVE word
     sense       X(12)   which sense of the word, where the table declares senses
                         under sense_field "sense" (safe: PROTECTED / NOT_PERILOUS)
-    magnitude           {"value": S9(7)V9(4), "unit": X(12)}
+    magnitude           {"value": S9(7)V9(4), "unit": X(24)}  (X(12) until 2026-12-06:
+                        a qualified unit such as kWh/short_ton did not fit)
     evidential  X(10)   how the claimant knows (below)
     speaker     X(40)   who is making the claim
     oral_record         for ka'u: {shared, multi_gen, checkable, not_central}, each y / n;
@@ -77,6 +78,8 @@ VERDICT (status DERIVED; VOID has none):
     PASS       every required slot filled, nothing undeclared, and every
                numeric bound that was checked holds
     DEGRADED   something required is missing (a slot, the reading of an
+               EMOTIVE word ...), or a unit is written with a name that names
+               several quantities (ton, oz, tbsp ...: same_name_units.json),
                EMOTIVE word, a magnitude, a speaker, a source, an oral-record
                check), or
                se'o is applied to something external. What is filled is kept and usable; each
@@ -100,11 +103,33 @@ filling's "is" names which range it claims. No numeric value given -> the
 bound is UNCHECKED, which is not a pass of the bound.
 """
 import json
+import re
 from fractions import Fraction
 from pathlib import Path
 
 from infer.ladder import record_sha
 from numcheck.check import Bad, check_point, to_interval
+
+# Unit names that name several quantities (ton, ounce, tablespoon ...). Owner, voice 2026-12-06:
+# "Let's have some kind of way of flagging these differences within terminology when the term is
+# stated as the same." A bare name in a filling's unit makes the record DEGRADED until a
+# qualified name (one token: short_ton, oz_troy, tbsp_US ...) is written.
+SAME_NAME = json.loads((Path(__file__).resolve().parent / "same_name_units.json")
+                       .read_text(encoding="utf-8"))
+_WRITTEN = {w: k for k, v in SAME_NAME["names"].items() for w in v["written"]}
+_UNIT_TOKEN = re.compile(r"[A-Za-z_][A-Za-z_.]*")
+
+
+def same_name_units(unit):
+    """Bare same-name unit tokens in a unit string, with the meanings known for each."""
+    out = []
+    for tok in _UNIT_TOKEN.findall(unit or ""):
+        tok = tok.rstrip(".")
+        if tok in _WRITTEN:
+            name = _WRITTEN[tok]
+            out.append({"token": tok, "name": name,
+                        "meanings": [m["qualified"] for m in SAME_NAME["names"][name]["meanings"]]})
+    return out
 
 VERSION = "wordslots branch4-6"
 RECORD_FIELDS = ("word", "slots", "reading", "sense", "magnitude", "evidential", "speaker",
@@ -126,7 +151,7 @@ EVIDENTIAL = {"observed": "OBSERVED", "concluded": "DERIVED", "hearsay": "PROPOS
 SELF_EVIDENTIALS = ("se'o", "ba'acu'i")          # the speaker's own state only
 MEMORY_PROVENANCE = {"basis": "memory", "event": "past, as remembered by the speaker"}
 SELF_WORDS = ("i", "me", "myself")
-WIDTHS = {"word": 20, "slot_text": 40, "reading": 8, "sense": 12, "unit": 12, "evidential": 10,
+WIDTHS = {"word": 20, "slot_text": 40, "reading": 8, "sense": 12, "unit": 24, "evidential": 10,
           "speaker": 40, "source_id": 40, "source_path": 80, "range_name": 20,
           "answered_by": 40}
 MAGNITUDE_PIC = {"picture": "S9(7)V9(4)", "integer_digits": 7, "decimal_digits": 4}
@@ -628,6 +653,13 @@ def check_claim(claim, words, index=None, input_path=None, base_dir=None):
                              f"{k} has no unit field")
             else:
                 rec["units_as_written"] = "UNITS_NOT_GIVEN"
+        # ---- a unit whose name names several quantities (any class) ----
+        for k, f in filled.items():
+            if isinstance(f, dict) and f.get("unit"):
+                for hit in same_name_units(f["unit"]):
+                    rec.setdefault("same_name_units", []).append(dict(hit, slot=k))
+                    lack(f"{k} unit", "unit", f"'{hit['token']}' names several quantities ("
+                         + ", ".join(hit["meanings"]) + "); write which one")
         if missing:
             rec["degraded"] = {"missing": missing, "kept": sorted(rec["usable"]["slots"]),
                                "note": "what is filled is kept and usable; this record is "

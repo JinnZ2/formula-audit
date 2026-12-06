@@ -789,7 +789,7 @@ missing       every missing item carries sense: the sense a missing slot belongs
               slot_fill_audit lists its void slots the same way.
 source_       every slot names the gismu or lujvo its place comes from, or
 predicate     "physics_def". A slot without one voids the table.
-widths        word X(20), slot text X(40), reading X(8), sense X(12), unit X(12), evidential X(10),
+widths        word X(20), slot text X(40), reading X(8), sense X(12), unit X(24) (X(12) until 2026-12-06), evidential X(10),
               speaker X(40), source_id X(40), source_path X(80); magnitude S9(7)V9(4).
               Nothing is ever cut to fit.
 ranges        "bounds" {lo, hi, unit} on a slot, and named "ranges" (a name standing
