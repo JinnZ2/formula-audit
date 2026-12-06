@@ -171,6 +171,36 @@
    "fixed_at": "8085910",
    "status": "LISTED_UNVERIFIED",
    "test": "tests/test_physical_base.py::IdentityFromWOGR11.test_fabricated_copy_passes_but_is_listed_unverified"
+  },
+  {
+   "id": "B18",
+   "round": "WO-X5 review (PR #22)",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "food YES both times; gate moved from walking to the church meal to driving to the food shelf",
+   "class": "need moved in the gate",
+   "fixed_at": "1d30d35",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::FromWOX5Review.test_walk_to_drive_moves_food_even_with_yes_both_times"
+  },
+  {
+   "id": "B19",
+   "round": "WO-X5 review (PR #22)",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "Q4 across '1900 and 2020' with no regimes list",
+   "class": "cross-date spread skips the question",
+   "fixed_at": "1d30d35",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::FromWOX5Review.test_cross_date_spread_without_regimes_is_void"
+  },
+  {
+   "id": "B20",
+   "round": "WO-X5 review (PR #22)",
+   "found_by": "Indus (Sarvam AI)",
+   "input": "every gate written as 'ab'",
+   "class": "blank answer",
+   "fixed_at": "1d30d35",
+   "status": "CLOSED",
+   "test": "tests/test_physical_base.py::FromWOX5Review.test_gates_come_from_the_closed_set"
   }
  ]
 }
