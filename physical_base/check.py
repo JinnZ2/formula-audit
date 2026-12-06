@@ -58,6 +58,10 @@ contains the URL. Values taken from a source (Q2 rate and regime, each Q4 regime
 point) must appear, as written, in the held copy. The checker cannot tell an invented
 source from a real one, or whether a copy supports the Q8 claim. A reader has to follow
 the locators. A CONSTRUCTED term is held to no source: its PASS shows a shape only.
+A held copy's identity cannot be checked offline: its hash is supplied by the record's
+author, so a written file and a retrieved copy look the same (GPT WO-GR11). Every held
+source on a sourced record is listed UNVERIFIED and the CLI tags the line
+[SOURCES UNVERIFIED]; that tag goes away only when a reader compares the copy.
 
 Verdicts per term: FAIL if any FAIL; else VOID if any VOID; else PASS.
 PASS means every question was answered in physical units and the answers point at
@@ -390,10 +394,31 @@ def check_term(t):
     if t.get("status") not in STATUS:
         void.append(f"status {t.get('status')!r} not in {sorted(STATUS)}")
 
+    # GPT WO-GR11: a file written by the record's author, filed in evidence/ with the URL and
+    # the invented values in it, passed. Code cannot tell a retrieved copy from a written one
+    # (the hash is self-supplied). So the gap is printed on every sourced record, not hidden
+    # behind PASS: each held source is listed as UNVERIFIED until a reader compares it.
+    unverified = []
+    if not t.get("constructed"):
+        srcs = []
+        if isinstance(q.get("Q2_conversion"), dict):
+            srcs.append(("Q2", q["Q2_conversion"].get("source"), q["Q2_conversion"].get("held")))
+        if isinstance(r, dict):
+            srcs.append(("Q8", r.get("evidence"), r.get("evidence_held")))
+        if isinstance(regs, list):
+            srcs += [(f"Q4 regime point {i}", x.get("source"), x.get("held"))
+                     for i, x in enumerate(regs) if isinstance(x, dict)]
+        for label, src, held in srcs:
+            if _source_text(src, held) is not None:
+                where = held.get("path") if isinstance(held, dict) and held.get("path") else src
+                unverified.append(f"{label}: {where!s} is held, not authenticated (a reader "
+                                  f"must compare it with the source)")
+
     verdict = "FAIL" if fail else "VOID" if void else "PASS"
     return {"id": t.get("id"), "claim": t.get("claim"), "money_term": t.get("money_term"),
             "status": t.get("status"), "constructed": bool(t.get("constructed")),
-            "verdict": verdict, "fail": fail, "void": void, "frames": frames}
+            "verdict": verdict, "fail": fail, "void": void, "frames": frames,
+            "unverified": unverified}
 
 
 def check_all(data, source="<input>"):

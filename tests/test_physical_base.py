@@ -507,5 +507,43 @@ class ContentFromWOI16(unittest.TestCase):
         self.assertTrue(r["constructed"])
 
 
+class IdentityFromWOGR11(unittest.TestCase):
+    """GPT-6.2 WO-GR11 (2026-12-06) at f2d6e27: a file the record's author wrote, filed in
+    evidence/ with the URL and the invented values in it, PASSED. Code cannot tell a
+    retrieved copy from a written one. Not closed: made visible. Every held source on a
+    sourced record is listed UNVERIFIED, and the CLI tags the PASS."""
+
+    def test_fabricated_copy_passes_but_is_listed_unverified(self):
+        rel = "evidence/_test_gr11_fabricated.txt"
+        f = ROOT / rel
+        url = "https://example.invalid/gr11-source"
+        f.write_text(f"NOT A COPY. {url}\nrate 987654321.12345\nlabel GR11 synthetic\n",
+                     encoding="utf-8")
+        try:
+            t = full()
+            t["constructed"] = False
+            q2 = t["questions"]["Q2_conversion"]
+            q2.update(rate="987654321.12345", source=url,
+                      held={"path": rel, "sha256": hashlib.sha256(f.read_bytes()).hexdigest()},
+                      regime={k: "GR11 synthetic" for k in q2["regime"]})
+            r = check_term(t)
+            self.assertEqual(r["verdict"], "PASS")
+            self.assertTrue(any(x.startswith("Q2: " + rel) and "not authenticated" in x
+                                for x in r["unverified"]))
+            with tempfile.TemporaryDirectory() as d:
+                inp = Path(d) / "in.json"
+                inp.write_text(json.dumps({"schema": CASES["schema"], "terms": [t]}),
+                               encoding="utf-8")
+                out = subprocess.run([sys.executable, "-m", "physical_base", "check", str(inp)],
+                                     cwd=ROOT, capture_output=True, text=True).stdout
+            self.assertIn("[SOURCES UNVERIFIED]", out)
+            self.assertIn("UNVERIFIED Q2: " + rel, out)
+        finally:
+            f.unlink()
+
+    def test_constructed_records_list_nothing(self):
+        self.assertEqual(check_term(full())["unverified"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -28,6 +28,14 @@ The gate is a linter, not a validator (decided 2026-12-06). More break rounds lo
 false-PASS rate; they do not turn a PASS into a finding. The ceiling is read depth: a
 record built from abstracts and sections stays at that depth however clean its form.
 
+A held copy is not authenticated. Its hash is supplied by whoever wrote the record, so a
+file the author wrote, filed in `evidence/` with the URL and the values in it, passes the
+same checks as a retrieved copy (GPT WO-GR11, 2026-12-06). The checker lists every held
+source on a sourced record as UNVERIFIED and tags the line `[SOURCES UNVERIFIED]`. Five
+separate things, only the middle two checked here: the copy came from the source
+(retrieval identity), the bytes are unchanged (hash), the values are present (substring),
+the values sit in the right context, and the source supports the claim.
+
 "A money term with no record may not carry load" is a rule for agents, not a
 gate the code enforces. `scan.py` finds candidate terms and drafts VOID records;
 nothing blocks a load-bearing use that skips it.

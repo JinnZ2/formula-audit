@@ -39,8 +39,11 @@ def main(argv):
         print(json.dumps(report, indent=1, ensure_ascii=False))
     else:
         for r in report["records"]:
-            tag = " [CONSTRUCTED]" if r["constructed"] else ""
+            tag = (" [CONSTRUCTED]" if r["constructed"]
+                   else " [SOURCES UNVERIFIED]" if r["unverified"] else "")
             print(f"{r['verdict']:4s} {r['id']}{tag}: {r['money_term']}")
+            for x in r["unverified"]:
+                print(f"     UNVERIFIED {x}")
             for x in r["fail"]:
                 print(f"     FAIL {x}")
             for x in r["void"]:
