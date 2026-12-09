@@ -151,6 +151,23 @@ def re_read_check():
     return out
 
 
+def physical_base_exits():
+    """Exercise all four exit codes (0 PASS, 1 FAIL, 3 VOID, 2 usage) via CLI."""
+    cases = json.loads((ROOT / "physical_base_cases.json").read_text(encoding="utf-8"))
+    k3 = next(t for t in cases["terms"] if t["id"] == "K3-constructed")
+    bad = json.loads(json.dumps(k3))
+    bad["questions"]["Q1_physical_flow"]["flows"][0]["unit"] = "USD"
+    with tempfile.TemporaryDirectory() as d:
+        pass_f = Path(d) / "pass.json"
+        fail_f = Path(d) / "fail.json"
+        pass_f.write_text(json.dumps({"schema": cases["schema"], "terms": [k3]}), encoding="utf-8")
+        fail_f.write_text(json.dumps({"schema": cases["schema"], "terms": [bad]}), encoding="utf-8")
+        return [cli("physical_base", "check", str(pass_f)),
+                cli("physical_base", "check", str(fail_f)),
+                cli("physical_base", "check", "physical_base_cases.json"),
+                cli("physical_base")]
+
+
 # (id, quote from README.md, observed(), expected). The quote is matched after
 # whitespace is collapsed, so it may span wrapped lines.
 CLAIMS = [
@@ -268,6 +285,11 @@ CLAIMS = [
      "HOLDS / BOTH_HOLD with rigorous true (2b).",
      re_read_check,
      [("HOLDS", "DERIVED"), ("FAILS", "PROPOSED"), ("HOLDS", "PROPOSED")]),
+    # Registered 2026-12-08 alongside widening EXAMPLE to catch exit-code lines.
+    ("physical-base-exit-codes",
+     "python3 -m physical_base check physical_base_cases.json # exit 0 PASS | 1 FAIL | 3 VOID | 2 usage",
+     physical_base_exits,
+     [0, 1, 3, 2]),
 ]
 
 
@@ -288,7 +310,7 @@ class TestReadmeClaims(unittest.TestCase):
 
 
 VERDICT = re.compile(r"\b(PASS|FAIL|FAILS|VOID|HOLDS|UNDECIDED|MIXED|BOTH_HOLD|ONE_FAILS)\b")
-EXAMPLE = re.compile(r"\d.*[=*/+]|[=*/+].*\d|\bkm\b|\beV\b|\bdegC\b")
+EXAMPLE = re.compile(r"\d.*[=*/+]|[=*/+].*\d|\bkm\b|\beV\b|\bdegC\b|\bexit(?:\s+code)?\s+\d")
 
 
 def hunt():
