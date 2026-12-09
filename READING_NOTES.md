@@ -19,6 +19,11 @@ Second run, 2026-11-19 on `main` at `a216f74`: 7 UNCHECKED (the glyph
 and fails if `holds_elsewhere` comes back: the drift this file itself carried
 (see the 2026-11-19 correction) was not in the register then. 0 UNCHECKED means
 the heuristic finds nothing more, not that every example is bound.
+Third pass, 2026-12-08 on `main` at `c671fa1`: branch 6 (`physical_base`) added
+`exit 0 PASS | 1 FAIL | 3 VOID | 2 usage` and the heuristic missed it. Widened
+`EXAMPLE` to match `exit [code] <digit>` and registered `physical-base-exit-codes`
+(24 registered, all matching; 7 exit-code lines across branches 2a, 2b, seam, 3,
+4 and 5 now surface as UNCHECKED, not wrong).
 
 | Misread | What the repository does | Check |
 |---|---|---|
