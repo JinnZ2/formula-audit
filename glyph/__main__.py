@@ -6,7 +6,7 @@ python3 -m glyph ref BRANCH REPORT.json RECORD [AT]
   ref    print the environment reference of one record of a branch report
          (BRANCH 1 2a 2b 4 5; RECORD: index, label or id), with its sha256.
 
-Exit: 0 every step done | 3 a step is VOID | 2 usage or unreadable input
+Exit: 0 every step done | 3 the case or a step is VOID | 2 usage or unreadable input
 """
 import json
 import sys
