@@ -24,6 +24,14 @@ Third pass, 2026-12-08 on `main` at `c671fa1`: branch 6 (`physical_base`) added
 `EXAMPLE` to match `exit [code] <digit>` and registered `physical-base-exit-codes`
 (24 registered, all matching; 7 exit-code lines across branches 2a, 2b, seam, 3,
 4 and 5 now surface as UNCHECKED, not wrong).
+Fourth pass, 2026-12-14 on `main` at `d0403a8`: each of the 7 exit-code lines was run
+(command, input, observed exit code in the PR that registered them). All 7 hold as
+stated. One was incomplete: `glyph step` also exits 3 when the case itself is VOID
+before any step runs (`now` or a budget missing, or the case not a record), which
+`# exit 0 every step done | 3 a step is VOID | 2 usage` did not say; README and
+`glyph/__main__.py` now read `3 the case or a step is VOID`. 31 registered, all
+matching; 0 UNCHECKED. As before, 0 UNCHECKED means the heuristic finds nothing more,
+not that every example is bound.
 
 | Misread | What the repository does | Check |
 |---|---|---|

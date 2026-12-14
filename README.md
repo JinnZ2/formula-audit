@@ -573,7 +573,7 @@ case.json   purpose {mode: SOLVE | EXPLORE, target}; environment: references
 ```sh
 python3 -m glyph step case.json [--steps N] [--json] [--dry-run]
 python3 -m glyph ref 2b report.json 0 3      # an environment reference: sha256 + time
-# exit 0 every step done | 3 a step is VOID | 2 usage
+# exit 0 every step done | 3 the case or a step is VOID | 2 usage
 ```
 
 Tool table v0, every entry PROPOSED:

@@ -168,6 +168,129 @@ def physical_base_exits():
                 cli("physical_base")]
 
 
+# Registered 2026-12-14: the 7 exit-code lines the 2026-12-08 hunt surfaced. Each
+# helper runs the CLI the README line names and returns the exit codes it gave.
+def kernel_check_exits():
+    """0 PASS, 1 a located FAIL, 3 a theorem VOID, 3 a file VOID, 2 usage."""
+    prop = (ROOT / "tests" / "data" / "prop.mm").read_text()
+    fail = prop.replace("  wp wp ax-1\n", "  wp wq ax-1\n", 1)     # one wrong step
+    void = prop.replace("mp mp $.", "mp ? $.")                       # a "?" step
+    assert fail != prop and void != prop, "prop.mm changed: re-make the variants"
+    out = [cli("kernel", "check", "tests/data/prop.mm")]
+    for text in (fail, void, "$[ other.mm $]\n"):                   # include: file VOID
+        out.append(kernel_on(text))
+    return out + [cli("kernel")]
+
+
+SEAM_CHECKS = [
+    {"formula": "x*x = x**2", "tolerance": "0", "values": {"x": {"value": [0, 1], "unit": "m"}}},
+    {"formula": "sqrt(x)**2 = x", "values": {"x": {"value": [1, 2], "unit": "m**2"}}}]
+
+
+def numcheck_json(path, *extra):
+    r = subprocess.run([sys.executable, "-m", "numcheck", "check", str(path), "--json", *extra],
+                       cwd=ROOT, capture_output=True, text=True)
+    return r.returncode, json.loads(r.stdout)
+
+
+def proved_identity_stays_undecided():
+    """numcheck x*x = x**2 on [0, 1] at tolerance 0, its candidate proved by the kernel,
+    then numcheck again: the record reads UNDECIDED (exit 3) both times."""
+    from kernel.bridge import entry_id
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / "c.json").write_text(json.dumps(SEAM_CHECKS[:1]))
+        rc1, rep1 = numcheck_json(d / "c.json", "--proposals", str(d / "proposals.json"))
+        entry = json.loads((d / "proposals.json").read_text())["proposals"][0]
+        (d / "proofs").mkdir()
+        (d / "proofs" / f"{entry_id(entry)[0]}.mm").write_text(
+            (ROOT / "tests" / "data" / "proofs" / "x_times_x.mm").read_text())
+        cli("kernel", "prove", str(d / "proposals.json"))
+        entry = json.loads((d / "proposals.json").read_text())["proposals"][0]
+        rc2, rep2 = numcheck_json(d / "c.json")
+        return (rc1, rep1["records"][0]["verdict"], entry["status"], entry["routes"],
+                rc2, rep2["records"][0]["verdict"])
+
+
+def kernel_prove_exits():
+    """0 every entry DERIVED, 3 one still PROPOSED (NO_PROOF), 1 a wrong proof, 2 usage."""
+    from kernel.bridge import entry_id
+    proof = (ROOT / "tests" / "data" / "proofs" / "x_times_x.mm").read_text()
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / "c.json").write_text(json.dumps(SEAM_CHECKS))
+        cli("numcheck", "check", str(d / "c.json"), "--proposals", str(d / "proposals.json"))
+        sq, sqrt = json.loads((d / "proposals.json").read_text())["proposals"]
+        (d / "only_sq.json").write_text(json.dumps({"proposals": [sq]}))
+        (d / "proofs").mkdir()
+        (d / "proofs" / f"{entry_id(sq)[0]}.mm").write_text(proof)
+        out = [cli("kernel", "prove", str(d / "only_sq.json"), "--proofs", str(d / "proofs"),
+                   "--dry-run"),
+               cli("kernel", "prove", str(d / "proposals.json"), "--dry-run")]
+        (d / "proofs" / f"{entry_id(sqrt)[0]}.mm").write_text(proof)   # proves x*x, not sqrt
+        out.append(cli("kernel", "prove", str(d / "proposals.json"), "--dry-run"))
+    return out + [cli("kernel", "prove")]
+
+
+def glyph_step_exits(w):
+    """0 every step done; 3 a step VOID; 3 the case VOID before any step; 2 usage."""
+    f = w.dir / "case.json"
+    f.write_text(json.dumps(w.case()))
+    out = [cli("glyph", "step", str(f), "--steps", "2", "--dry-run")]
+    for missing in ("purpose", "now"):        # purpose: step 1 VOID; now: case VOID
+        c = w.case()
+        del c[missing]
+        f.write_text(json.dumps(c))
+        out.append(cli("glyph", "step", str(f), "--dry-run"))
+    return out + [cli("glyph")]
+
+
+def wordslots_exits():
+    """0 PASS only; 3 DEGRADED / VOID / UNDECIDED, each without a FAIL; 1 claims.json
+    as shipped (one FAIL among them); 2 usage."""
+    room = {"text": "room standard", "value": ["298", "301"], "unit": "K", "is": "room"}
+    cases = [
+        {"word": "safe", "slots": {"x1": "the bridge", "x2": "collapse under a 3 t load",
+                                   "x3": "pedestrians"},
+         "evidential": "hearsay", "source_id": "a neighbour", "sense": "PROTECTED"},
+        {"word": "safe", "slots": {"x1": "the bridge"}, "evidential": "opinion",
+         "source_id": "example", "sense": "PROTECTED"},
+        {"word": "cosy", "slots": {"x1": "the room"}},
+        {"word": "warm", "slots": {"x1": "the room", "x2": room}, "evidential": "observed",
+         "reading": "PHYSICAL", "source_id": "thermometer reading"}]
+    out = []
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "c.json"
+        for c in cases:
+            f.write_text(json.dumps({"claims": [c]}))
+            r = subprocess.run([sys.executable, "-m", "wordslots", "check", str(f), "--json"],
+                               cwd=ROOT, capture_output=True, text=True)
+            out.append((r.returncode, json.loads(r.stdout)["records"][0]["verdict"]))
+    return out + [(cli("wordslots", "check", "claims.json"), None), (cli("wordslots"), None)]
+
+
+def infer_rank_exits():
+    """0 case_snow.json; 3 a VOID case (one rival); 3 a VOID evidence record; 2 usage."""
+    rumour = {"id": "e", "type": "rumour", "hypothesis": "a", "lr": "2", "provenance": "p",
+              "shared_ancestry": [], "status": "OBSERVED"}
+    out = [cli("infer", "rank", "case_snow.json")]
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "c.json"
+        for case in ({"hypotheses": [hyp("only", "1")]},
+                     {"hypotheses": [hyp("a", "1/2"), hyp("b", "1/2")], "evidence": [rumour]}):
+            f.write_text(json.dumps(case))
+            out.append(cli("infer", "rank", str(f)))
+        f.write_text("not json")
+        out.append(cli("infer", "rank", str(f)))
+    return out + [cli("infer")]
+
+
+def infer_never_exits_1():
+    """The codes infer gives over the runs above, and whether its CLI has a path to 1."""
+    src = (ROOT / "infer" / "__main__.py").read_text()
+    return sorted(set(infer_rank_exits())), bool(re.search(r"return\s+1\b|else 1\b", src))
+
+
 # (id, quote from README.md, observed(), expected). The quote is matched after
 # whitespace is collapsed, so it may span wrapped lines.
 CLAIMS = [
@@ -290,6 +413,42 @@ CLAIMS = [
      "python3 -m physical_base check physical_base_cases.json # exit 0 PASS | 1 FAIL | 3 VOID | 2 usage",
      physical_base_exits,
      [0, 1, 3, 2]),
+    # Registered 2026-12-14: the 7 exit-code lines left UNCHECKED by the 2026-12-08 pass.
+    ("kernel-check-exit-codes",
+     "python3 -m kernel check file.mm [--json] [--limit N] [--until LABEL] [--seconds S] "
+     "# exit 0 all read PASS | 1 any FAIL | 3 VOID (theorem or file), no FAIL | 2 usage",
+     kernel_check_exits,
+     [0, 1, 3, 3, 2]),
+    ("proved-identity-still-undecided",
+     "a proved identity does not change the check's verdict: the record still reads "
+     "UNDECIDED (exit 3) beside a DERIVED proposal",
+     proved_identity_stays_undecided,
+     (3, "UNDECIDED", "DERIVED", ["polynomial_identity_by_points", "kernel"], 3, "UNDECIDED")),
+    ("kernel-prove-exit-codes",
+     "python3 -m kernel prove proposals.json [--proofs DIR] [--db FILE.mm] [--json] "
+     "[--dry-run] # exit 0 every entry DERIVED, nothing failed or VOID | 1 a kernel FAIL "
+     "# 3 no FAIL; a VOID, or an entry still PROPOSED (NO_PROOF) | 2 usage",
+     kernel_prove_exits,
+     [0, 3, 1, 2]),
+    ("glyph-step-exit-codes",
+     "# exit 0 every step done | 3 the case or a step is VOID | 2 usage",
+     lambda: in_world(glyph_step_exits),
+     [0, 3, 3, 2]),
+    ("wordslots-exit-codes",
+     "python3 -m wordslots check claims.json [--table places.json] [--json] "
+     "# exit 0 all PASS | 1 any FAIL | 3 DEGRADED, VOID or UNDECIDED, no FAIL | 2 usage",
+     wordslots_exits,
+     [(0, "PASS"), (3, "DEGRADED"), (3, "VOID"), (3, "UNDECIDED"), (1, None), (2, None)]),
+    ("infer-rank-exit-codes",
+     "python3 -m infer rank case_snow.json [--json] [--log FILE] "
+     "# exit 0 ranked, every evidence record usable | 3 case VOID or an evidence record "
+     "VOID | 2 usage",
+     infer_rank_exits,
+     [0, 3, 3, 2, 2]),
+    ("infer-no-exit-1",
+     "exit code 1 not used: nothing in this branch FAILS",
+     infer_never_exits_1,
+     ([0, 2, 3], False)),
 ]
 
 
